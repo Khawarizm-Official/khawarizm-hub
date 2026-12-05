@@ -14,7 +14,9 @@ async function run(request) {
   if (method !== 'GET' && method !== 'HEAD') bodyText = await request.text();
 
   const headers = {};
-  request.headers.forEach((value, key) => { headers[key] = value; });
+  request.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
 
   const req = {
     method,
@@ -22,18 +24,28 @@ async function run(request) {
     headers,
     body: bodyText ? bodyText : undefined,
     socket: { remoteAddress: headers['x-forwarded-for'] || '' },
-    on() {}
+    on() {},
   };
 
   let status = 200;
   const outHeaders = new Headers();
   const chunks = [];
   const res = {
-    get statusCode() { return status; },
-    set statusCode(v) { status = v; },
-    setHeader(k, v) { outHeaders.set(k, String(v)); },
-    getHeader(k) { return outHeaders.get(k); },
-    removeHeader(k) { outHeaders.delete(k); },
+    get statusCode() {
+      return status;
+    },
+    set statusCode(v) {
+      status = v;
+    },
+    setHeader(k, v) {
+      outHeaders.set(k, String(v));
+    },
+    getHeader(k) {
+      return outHeaders.get(k);
+    },
+    removeHeader(k) {
+      outHeaders.delete(k);
+    },
     end(chunk) {
       if (chunk !== undefined && chunk !== null) {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
@@ -43,7 +55,7 @@ async function run(request) {
       if (chunk !== undefined && chunk !== null) {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
       }
-    }
+    },
   };
 
   try {
@@ -59,13 +71,17 @@ async function run(request) {
 
   /* Any successful write (admin, MCP, suggestions) refreshes the statically generated pages. */
   if (method !== 'GET' && status < 400) {
-    try { revalidatePath('/', 'layout'); } catch (_) { /* not in a Next request context */ }
+    try {
+      revalidatePath('/', 'layout');
+    } catch (_) {
+      /* not in a Next request context */
+    }
   }
 
   const noBody = status === 204 || status === 304;
-  return new Response(noBody ? null : (chunks.length ? Buffer.concat(chunks) : null), {
+  return new Response(noBody ? null : chunks.length ? Buffer.concat(chunks) : null, {
     status,
-    headers: outHeaders
+    headers: outHeaders,
   });
 }
 

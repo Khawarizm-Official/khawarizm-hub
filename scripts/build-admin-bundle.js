@@ -5,11 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const files = [
-  'lib/schema.js',
-  'lib/icons.js',
-  'legacy/admin/admin.js'
-];
+const files = ['lib/schema.js', 'lib/icons.js', 'legacy/admin/admin.js'];
 
 const parts = files.map((f) => '/* ' + f + ' */\n' + fs.readFileSync(path.join(root, f), 'utf8'));
 const outDir = path.join(root, 'public', 'legacy');

@@ -25,8 +25,8 @@ export default function SuggestForm() {
           name: fd.get('name') || '',
           kind: fd.get('kind') || 'idea',
           text: fd.get('text') || '',
-          website: fd.get('website') || ''
-        })
+          website: fd.get('website') || '',
+        }),
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
@@ -41,29 +41,62 @@ export default function SuggestForm() {
   }
 
   return (
-    <form id="suggest-form" ref={formRef} action="/suggestion-sent" method="get" style={{ flex: 1.2 }} onSubmit={onSubmit}>
-      <input className="visually-hidden" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+    <form
+      id="suggest-form"
+      ref={formRef}
+      action="/suggestion-sent"
+      method="get"
+      style={{ flex: 1.2 }}
+      onSubmit={onSubmit}
+    >
+      <input
+        className="visually-hidden"
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+      />
       <div className="field">
         <label htmlFor="s-name">الاسم (اختياري)</label>
         <input id="s-name" name="name" className="input" placeholder="[اسمك]" />
       </div>
       <div className="field">
-        <span className="label" id="s-kind">نوع الاقتراح</span>
+        <span className="label" id="s-kind">
+          نوع الاقتراح
+        </span>
         <div className="choice" role="radiogroup" aria-labelledby="s-kind">
           <input type="radio" name="kind" id="k1" value="idea" defaultChecked />
-          <label className="chip" htmlFor="k1">فكرة</label>
+          <label className="chip" htmlFor="k1">
+            فكرة
+          </label>
           <input type="radio" name="kind" id="k2" value="problem" />
-          <label className="chip" htmlFor="k2">مشكلة</label>
+          <label className="chip" htmlFor="k2">
+            مشكلة
+          </label>
           <input type="radio" name="kind" id="k3" value="opportunity" />
-          <label className="chip" htmlFor="k3">فرصة نعرضها</label>
+          <label className="chip" htmlFor="k3">
+            فرصة نعرضها
+          </label>
         </div>
       </div>
       <div className="field">
         <label htmlFor="s-text">اقتراحك</label>
-        <textarea id="s-text" name="text" className="input" rows={4} placeholder="اكتب هنا..." required />
+        <textarea
+          id="s-text"
+          name="text"
+          className="input"
+          rows={4}
+          placeholder="اكتب هنا..."
+          required
+        />
       </div>
-      <p className="hand-note" data-form-msg role="alert" style={{ marginBottom: 12 }}>{msg}</p>
-      <button className="btn sketch" type="submit" disabled={busy}>ابعت الاقتراح ←</button>
+      <p className="hand-note" data-form-msg role="alert" style={{ marginBottom: 12 }}>
+        {msg}
+      </p>
+      <button className="btn sketch" type="submit" disabled={busy}>
+        ابعت الاقتراح ←
+      </button>
     </form>
   );
 }

@@ -23,13 +23,18 @@ export default function Courses({ courses = [] }) {
         return (
           <article className="card sketch lift" key={x.id}>
             <span className={`chip bg-${open ? 'green' : 'yellow'}`}>
-              <Icon name={open ? 'check' : 'clock'} size={16} stroke={2.2} />{open ? 'متاح' : 'قريبًا'}
+              <Icon name={open ? 'check' : 'clock'} size={16} stroke={2.2} />
+              {open ? 'متاح' : 'قريبًا'}
             </span>
             <h3 className="t-h4 card__title">{x.title}</h3>
             {LV[x.level] ? <p className="muted">المستوى: {LV[x.level]}</p> : null}
             {x.duration ? <Line text={'المدة: ' + x.duration} /> : null}
             {x.description ? <p className="muted mt-1">{x.description}</p> : null}
-            {open && x.url ? <a className="btn sketch mt-2" href={safeUrl(x.url)} rel="noopener">ابدأ الكورس ←</a> : null}
+            {open && x.url ? (
+              <a className="btn sketch mt-2" href={safeUrl(x.url)} rel="noopener">
+                ابدأ الكورس ←
+              </a>
+            ) : null}
           </article>
         );
       })}

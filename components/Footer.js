@@ -10,18 +10,33 @@ function edgePath() {
 }
 
 function FooterLink({ label, href, linkKey, links }) {
-  const url = linkKey ? (links[linkKey] || href) : href;
+  const url = linkKey ? links[linkKey] || href : href;
   if (url && url.startsWith('/')) {
-    return <Link className="site-footer__link" href={url}>{label}</Link>;
+    return (
+      <Link className="site-footer__link" href={url}>
+        {label}
+      </Link>
+    );
   }
-  return <a className="site-footer__link" href={url || '#'}>{label}</a>;
+  return (
+    <a className="site-footer__link" href={url || '#'}>
+      {label}
+    </a>
+  );
 }
 
 export default function Footer({ links = {} }) {
-  const year = new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(new Date().getFullYear());
+  const year = new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(
+    new Date().getFullYear(),
+  );
   return (
     <footer className="site-footer">
-      <svg className="site-footer__edge" viewBox="0 0 1360 24" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        className="site-footer__edge"
+        viewBox="0 0 1360 24"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <path d={edgePath()} fill="#0B1F44" filter="url(#hub-rough-sm)" />
       </svg>
       <div className="container">
@@ -46,10 +61,18 @@ export default function Footer({ links = {} }) {
         <div className="site-footer__cols">
           <div className="site-footer__brand">
             <Link className="brand" href="/">
-              <Image className="brand__logo" src="/assets/img/logo.jpg" alt="" width={50} height={50} />
+              <Image
+                className="brand__logo"
+                src="/assets/img/logo.jpg"
+                alt=""
+                width={50}
+                height={50}
+              />
               <span className="brand__name">{site.name}</span>
             </Link>
-            <p style={{ maxWidth: 300 }}>بنجمع المنح والفرص المجانية، ونقدم محتوى برمجة وكورسات بالعربي.</p>
+            <p style={{ maxWidth: 300 }}>
+              بنجمع المنح والفرص المجانية، ونقدم محتوى برمجة وكورسات بالعربي.
+            </p>
           </div>
           {site.footer.map((c) => (
             <div key={c.title}>
@@ -61,7 +84,9 @@ export default function Footer({ links = {} }) {
           ))}
         </div>
         <div className="site-footer__bottom">
-          <span>© {year} {site.name}</span>
+          <span>
+            © {year} {site.name}
+          </span>
           <span className="cluster" style={{ '--cluster': '8px' }}>
             اتعمل بإيدينا <Icon name="heart" size={18} stroke={2} color="#F0B323" fill="#F0B323" />
           </span>

@@ -14,7 +14,9 @@ export default function YouTubeCard({ video, channelUrl = '#' }) {
           <Icon name="play" size={90} stroke={3} />
         </div>
         <p className="placeholder">[آخر فيديو يظهر هنا بعد ربط القناة]</p>
-        <a className="more" href={channelUrl}>افتح القناة ↗</a>
+        <a className="more" href={channelUrl}>
+          افتح القناة ↗
+        </a>
       </div>
     );
   }
@@ -46,14 +48,18 @@ export default function YouTubeCard({ video, channelUrl = '#' }) {
               height={360}
               loading="lazy"
             />
-            <span className="video-card__play"><Icon name="play" size={78} stroke={3} /></span>
+            <span className="video-card__play">
+              <Icon name="play" size={78} stroke={3} />
+            </span>
           </button>
         )}
       </div>
       <p className="t-h4 video-card__title">{video.title}</p>
       <div className="cluster between">
         <span className="muted t-small">{d}</span>
-        <a href={`https://www.youtube.com/watch?v=${video.id}`} rel="noopener" target="_blank">افتح على يوتيوب ↗</a>
+        <a href={`https://www.youtube.com/watch?v=${video.id}`} rel="noopener" target="_blank">
+          افتح على يوتيوب ↗
+        </a>
       </div>
     </div>
   );

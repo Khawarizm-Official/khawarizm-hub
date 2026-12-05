@@ -10,7 +10,9 @@ export default function OpportunityNotFound() {
           <Icon name="question" size={54} stroke={1.8} />
           <h1 className="t-h3">الفرصة دي مش موجودة</h1>
           <p className="muted">يمكن الرابط اتغير أو الفرصة اتشالت.</p>
-          <Link className="btn sketch mt-2" href="/opportunities">كل الفرص</Link>
+          <Link className="btn sketch mt-2" href="/opportunities">
+            كل الفرص
+          </Link>
         </div>
       </section>
     </main>

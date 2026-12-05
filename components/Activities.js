@@ -20,13 +20,13 @@ export default function Activities({ activities = [] }) {
         return (
           <div className="activity" key={x.id}>
             <span className={`chip bg-${s[1]}`}>{s[0]}</span>
-            <h3 className="t-h4">
-              {x.url ? <a href={safeUrl(x.url)}>{x.title}</a> : x.title}
-            </h3>
+            <h3 className="t-h4">{x.url ? <a href={safeUrl(x.url)}>{x.title}</a> : x.title}</h3>
             {x.date ? (
-              isPlaceholder(x.date)
-                ? <span className="placeholder">{x.date}</span>
-                : <span className="muted">{fmtDate(x.date)}</span>
+              isPlaceholder(x.date) ? (
+                <span className="placeholder">{x.date}</span>
+              ) : (
+                <span className="muted">{fmtDate(x.date)}</span>
+              )
             ) : null}
           </div>
         );

@@ -16,7 +16,7 @@ function siteSchema(links) {
       alternateName: 'Khawarizm Hub',
       url: site.url,
       logo: site.url + '/assets/img/logo.jpg',
-      ...(sameAs.length ? { sameAs } : {})
+      ...(sameAs.length ? { sameAs } : {}),
     },
     {
       '@context': 'https://schema.org',
@@ -27,9 +27,9 @@ function siteSchema(links) {
       potentialAction: {
         '@type': 'SearchAction',
         target: site.url + '/opportunities?q={search_term_string}',
-        'query-input': 'required name=search_term_string'
-      }
-    }
+        'query-input': 'required name=search_term_string',
+      },
+    },
   ];
 }
 
@@ -38,8 +38,12 @@ export default async function SiteLayout({ children }) {
   const links = data.settings.links || {};
   return (
     <>
-      {siteSchema(links).map((s, i) => <JsonLd key={i} data={s} />)}
-      <a className="skip-link" href="#main">تخطي للمحتوى</a>
+      {siteSchema(links).map((s, i) => (
+        <JsonLd key={i} data={s} />
+      ))}
+      <a className="skip-link" href="#main">
+        تخطي للمحتوى
+      </a>
       <Announcement announcement={data.settings.announcement} />
       <Header links={links} />
       {children}

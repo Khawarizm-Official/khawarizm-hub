@@ -18,20 +18,38 @@ export default function Groups({ groups = [] }) {
     <div className="grid grid--3 mt-3">
       {groups.map((x, i) => {
         const buttons = [];
-        if (x.whatsappUrl) buttons.push(
-          <a className="btn btn--light sketch" href={safeUrl(x.whatsappUrl)} rel="noopener" key="wa">
-            <Icon name="wa" size={18} stroke={2.2} /> واتساب
-          </a>
-        );
-        if (x.telegramUrl) buttons.push(
-          <a className="btn btn--light sketch" href={safeUrl(x.telegramUrl)} rel="noopener" key="tg">
-            <Icon name="tg" size={18} stroke={2.2} /> تيليجرام
-          </a>
-        );
+        if (x.whatsappUrl)
+          buttons.push(
+            <a
+              className="btn btn--light sketch"
+              href={safeUrl(x.whatsappUrl)}
+              rel="noopener"
+              key="wa"
+            >
+              <Icon name="wa" size={18} stroke={2.2} /> واتساب
+            </a>,
+          );
+        if (x.telegramUrl)
+          buttons.push(
+            <a
+              className="btn btn--light sketch"
+              href={safeUrl(x.telegramUrl)}
+              rel="noopener"
+              key="tg"
+            >
+              <Icon name="tg" size={18} stroke={2.2} /> تيليجرام
+            </a>,
+          );
         return (
-          <article className={`card sketch fill-${FILLS[i % 3]} lift`} style={{ padding: 26 }} key={x.id}>
+          <article
+            className={`card sketch fill-${FILLS[i % 3]} lift`}
+            style={{ padding: 26 }}
+            key={x.id}
+          >
             <div className="cluster between">
-              <span className="icon-tile sketch"><Icon name="users" size={28} /></span>
+              <span className="icon-tile sketch">
+                <Icon name="users" size={28} />
+              </span>
               {x.members ? <span className="chip">{x.members} عضو</span> : null}
             </div>
             <h3 className="t-h4 card__title">{x.title}</h3>

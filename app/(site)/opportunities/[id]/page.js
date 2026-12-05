@@ -34,9 +34,9 @@ export async function generateMetadata({ params }) {
       type: 'article',
       title: o.title,
       description,
-      url
+      url,
     },
-    twitter: { card: 'summary_large_image', title: o.title, description }
+    twitter: { card: 'summary_large_image', title: o.title, description },
   };
 }
 
@@ -59,31 +59,32 @@ export default async function OpportunityPage({ params }) {
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: site.url + '/' },
       { '@type': 'ListItem', position: 2, name: 'الفرص', item: site.url + '/opportunities' },
-      { '@type': 'ListItem', position: 3, name: o.title, item: url }
-    ]
+      { '@type': 'ListItem', position: 3, name: o.title, item: url },
+    ],
   };
   const org = { '@type': 'Organization', name: 'خوارزم', url: site.url };
-  const schemaData = o.type === 'course'
-    ? {
-        '@context': 'https://schema.org',
-        '@type': 'Course',
-        name: o.title,
-        ...(o.summary ? { description: o.summary } : {}),
-        provider: org,
-        url,
-        inLanguage: 'ar'
-      }
-    : {
-        '@context': 'https://schema.org',
-        '@type': 'Article',
-        headline: o.title,
-        ...(o.summary ? { description: o.summary } : {}),
-        ...(o.updatedAt ? { dateModified: o.updatedAt } : {}),
-        author: org,
-        publisher: org,
-        mainEntityOfPage: url,
-        inLanguage: 'ar'
-      };
+  const schemaData =
+    o.type === 'course'
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'Course',
+          name: o.title,
+          ...(o.summary ? { description: o.summary } : {}),
+          provider: org,
+          url,
+          inLanguage: 'ar',
+        }
+      : {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: o.title,
+          ...(o.summary ? { description: o.summary } : {}),
+          ...(o.updatedAt ? { dateModified: o.updatedAt } : {}),
+          author: org,
+          publisher: org,
+          mainEntityOfPage: url,
+          inLanguage: 'ar',
+        };
 
   return (
     <main id="main">
@@ -91,16 +92,25 @@ export default async function OpportunityPage({ params }) {
       <JsonLd data={schemaData} />
       <section className="container" style={{ paddingTop: 36, paddingBottom: 84 }} id="detail">
         <nav className="crumbs t-small" aria-label="مسار الصفحة">
-          <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link> / <span>{o.title}</span>
+          <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link> /{' '}
+          <span>{o.title}</span>
         </nav>
         <header className="card sketch fill-blue pad-lg" style={{ padding: 36, marginBottom: 44 }}>
           <div className="cluster">
-            <span className="chip bg-yellow"><Icon name={t.icon} size={16} stroke={2.2} />{t.label}</span>
+            <span className="chip bg-yellow">
+              <Icon name={t.icon} size={16} stroke={2.2} />
+              {t.label}
+            </span>
             <span className="chip bg-green">{funding || ''}</span>
             <span className="chip">{status}</span>
           </div>
-          <h1 className="t-h3" style={{ margin: '14px 0 10px' }}>{o.title}</h1>
-          <p className="t-body-lg"><span>{o.org || '—'}</span> · آخر موعد <span>{o.deadline ? fmtDate(o.deadline) : 'مفتوحة'}</span></p>
+          <h1 className="t-h3" style={{ margin: '14px 0 10px' }}>
+            {o.title}
+          </h1>
+          <p className="t-body-lg">
+            <span>{o.org || '—'}</span> · آخر موعد{' '}
+            <span>{o.deadline ? fmtDate(o.deadline) : 'مفتوحة'}</span>
+          </p>
         </header>
 
         <div className="split split--top">
@@ -154,15 +164,31 @@ export default async function OpportunityPage({ params }) {
           </div>
 
           <aside className="card sketch pad detail__aside" style={{ padding: 26 }}>
-            <h2 className="t-h4" style={{ marginTop: 0 }}>ملخص سريع</h2>
+            <h2 className="t-h4" style={{ marginTop: 0 }}>
+              ملخص سريع
+            </h2>
             <dl style={{ margin: 0 }}>
-              <div className="facts"><dt>الجهة</dt><dd className="placeholder">{o.org || '—'}</dd></div>
-              <div className="facts"><dt>الدولة</dt><dd className="placeholder">{country}</dd></div>
-              <div className="facts"><dt>الحالة</dt><dd className="placeholder">{status}</dd></div>
-              <div className="facts"><dt>آخر موعد</dt><dd className="placeholder">{o.deadline ? fmtDate(o.deadline) : 'مفتوحة'}</dd></div>
+              <div className="facts">
+                <dt>الجهة</dt>
+                <dd className="placeholder">{o.org || '—'}</dd>
+              </div>
+              <div className="facts">
+                <dt>الدولة</dt>
+                <dd className="placeholder">{country}</dd>
+              </div>
+              <div className="facts">
+                <dt>الحالة</dt>
+                <dd className="placeholder">{status}</dd>
+              </div>
+              <div className="facts">
+                <dt>آخر موعد</dt>
+                <dd className="placeholder">{o.deadline ? fmtDate(o.deadline) : 'مفتوحة'}</dd>
+              </div>
             </dl>
             {o.applyUrl && o.applyUrl !== '#' ? (
-              <a className="btn btn--block sketch mt-2" href={safeUrl(o.applyUrl)} rel="noopener">قدّم من الرابط الرسمي ↗</a>
+              <a className="btn btn--block sketch mt-2" href={safeUrl(o.applyUrl)} rel="noopener">
+                قدّم من الرابط الرسمي ↗
+              </a>
             ) : null}
             <p className="hand-note center mt-1">التقديم بيتم عند الجهة نفسها</p>
           </aside>
@@ -171,9 +197,13 @@ export default async function OpportunityPage({ params }) {
         {related.length ? (
           <div className="mt-4">
             <p className="t-eyebrow">كمان</p>
-            <h2 className="t-h3">فرص <span className="mark">ممكن تعجبك</span></h2>
+            <h2 className="t-h3">
+              فرص <span className="mark">ممكن تعجبك</span>
+            </h2>
             <div className="grid grid--3 mt-3" id="related">
-              {related.map((x) => <OpportunityCard key={x.id} o={x} />)}
+              {related.map((x) => (
+                <OpportunityCard key={x.id} o={x} />
+              ))}
             </div>
           </div>
         ) : null}

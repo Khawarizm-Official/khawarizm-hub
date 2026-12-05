@@ -9,7 +9,7 @@ export default async function sitemap() {
     url: site.url + p,
     lastModified: new Date(),
     changeFrequency: p === '' || p === '/opportunities' ? 'daily' : 'weekly',
-    priority: p === '' ? 1 : 0.8
+    priority: p === '' ? 1 : 0.8,
   }));
   const opportunities = data.opportunities.map((o) => {
     const d = o.updatedAt ? new Date(o.updatedAt) : null;
@@ -17,7 +17,7 @@ export default async function sitemap() {
       url: site.url + '/opportunities/' + encodeURIComponent(o.id),
       ...(d && !isNaN(d.getTime()) ? { lastModified: d } : {}),
       changeFrequency: 'weekly',
-      priority: 0.7
+      priority: 0.7,
     };
   });
   return [...pages, ...opportunities];

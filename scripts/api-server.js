@@ -4,8 +4,10 @@ const http = require('http');
 const handler = require('../lib/api-handler');
 const PORT = process.env.PORT || 3000;
 
-http.createServer((req, res) => {
-  if (req.url.startsWith('/api/')) return handler(req, res);
-  res.statusCode = 200;
-  res.end('ok');
-}).listen(PORT, () => console.log('Khawarizm Hub API test server: http://localhost:' + PORT));
+http
+  .createServer((req, res) => {
+    if (req.url.startsWith('/api/')) return handler(req, res);
+    res.statusCode = 200;
+    res.end('ok');
+  })
+  .listen(PORT, () => console.log('Khawarizm Hub API test server: http://localhost:' + PORT));
