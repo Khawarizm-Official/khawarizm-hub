@@ -22,10 +22,10 @@ Rules enforced by the server (not by the AI's good behavior):
 - `tools/list` only shows tools the token may use, and every `tools/call` re-checks permissions.
 - Publishing: with `publish = deny`, a create/update that asks for `published: true` is saved as a **draft** and the AI is told so. With `approval`, the item is saved as a draft and a *publish proposal* is queued.
 - Denied fields are rejected with a clear error. Unknown fields are ignored and reported.
-- All input goes through the same validation as the admin (`shared/schema.js`): enums, lengths, https-only URLs.
+- All input goes through the same validation as the admin (`lib/schema.js`): enums, lengths, https-only URLs.
 - Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
 
-## Tools (generated from `shared/schema.js`)
+## Tools (generated from `lib/schema.js`)
 `get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube`.
 A new field or content type added to the schema appears in the tools automatically.
 

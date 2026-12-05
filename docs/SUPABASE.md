@@ -1,12 +1,12 @@
 # Supabase + cache (how data and caching work now)
 
 ## Data
-`api/_lib/db.js` is the only file that knows where data lives. Supabase Postgres through its REST API (PostgREST), plain `fetch`, no SDK, no dependencies.
+`lib/db.js` is the only file that knows where data lives. Supabase Postgres through its REST API (PostgREST), plain `fetch`, no SDK, no dependencies.
 Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql` (run it once in the Supabase SQL editor).
 
 | Table | Holds |
 |---|---|
-| `hub_items` | opportunities, courses, groups, activities, suggestions: ONE ROW PER ITEM (`collection`, `id`, mirrored `published`/`sort_order`, full item in `data` jsonb = the shape in `shared/schema.js`). New schema fields need no migration |
+| `hub_items` | opportunities, courses, groups, activities, suggestions: ONE ROW PER ITEM (`collection`, `id`, mirrored `published`/`sort_order`, full item in `data` jsonb = the shape in `lib/schema.js`). New schema fields need no migration |
 | `hub_settings` | single row `main` (links, announcement, youtube, ai) |
 | `hub_ai_tokens` / `hub_ai_proposals` / `hub_ai_audit` | MCP tokens (SHA-256 only), approval queue, audit log |
 | `hub_rate_limits` + `hub_rate_limit()` | atomic rate limiting (login, suggestions, MCP) |
@@ -17,11 +17,11 @@ Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the Vercel Marketplace integra
 Old Upstash data: `node scripts/migrate-to-supabase.js` (idempotent; `--dry` first; `--file old-store.json` for a local file).
 Region: pick the Vercel function region closest to the Supabase region (e.g. Supabase eu-central-1 -> add `"regions": ["fra1"]` to `vercel.json`).
 
-## Cache (`api/_lib/cache.js`)
+## Cache (`lib/cache.js`)
 1. Vercel CDN: `/api/public` 5 min + stale-while-revalidate 1 day; `/api/youtube/latest` 15 min.
 2. Every write (admin, AI/MCP, approval queue; all pass through `content.js`) purges the CDN tag `hub-public` -> visitors see it immediately. The TTL is only the safety net.
 3. Browser: `max-age=0, must-revalidate` + weak ETag (304, no body).
-4. `assets/js/api.js`: localStorage stale-while-revalidate (30 s fresh / 5 min stale; video 10 min / 1 h). Admin writes clear it.
+4. Next.js ISR (`revalidate = 300`) + `revalidatePath('/', 'layout')` after admin writes. The API keeps its CDN cache headers and ETag.
 5. If the database is unreachable/paused, the function serves its last good bundle (and the browser its saved copy).
 6. Static assets: images 7 days, css/js 1 h + swr (filenames are not hashed; hashed names come with the Next.js migration).
 `GET /api/health` pings the database; `vercel.json` runs it daily as a cron so a free Supabase project is not paused for inactivity.
