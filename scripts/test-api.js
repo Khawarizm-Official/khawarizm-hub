@@ -1,13 +1,13 @@
 'use strict';
-/* Integration test: starts dev-server.js on a free port with a temp store, then exercises auth, CRUD, public bundle, suggestions, settings, YouTube parsing.
-   Run: npm run test:api   (no network needed; live YouTube fetch is not covered) */
+/* Integration test: starts scripts/api-server.js on a free port with a temp store, then exercises auth, CRUD, public bundle, suggestions, settings, YouTube parsing.
+   Run: bun run test:api   (no network needed; live YouTube fetch is not covered) */
 const { spawn } = require('child_process'), assert = require('assert'), path = require('path'), fs = require('fs'), os = require('os');
 const PORT = 3900 + Math.floor(Math.random() * 90), BASE = 'http://localhost:' + PORT, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
 const BACKEND = process.env.TEST_BACKEND === 'mock' ? 'mock' : 'file', MOCKPORT = 3990 + Math.floor(Math.random() * 9), SB = BACKEND === 'mock' ? { url: 'http://localhost:' + MOCKPORT, key: 'test-secret-key' } : { url: '', key: '' };
 const mock = BACKEND === 'mock' ? require('./mock-postgrest')(MOCKPORT, SB.key) : null; console.log('--- backend: ' + (BACKEND === 'mock' ? 'Supabase code path against the PostgREST mock' : 'local JSON file'));
 const env = Object.assign({}, process.env, { PORT, ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'pw-for-tests-123', SESSION_SECRET: 'x'.repeat(32), HUB_DATA_FILE: path.join(tmp, '.data', 'store.json'), UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', SUPABASE_URL: SB.url, SUPABASE_SERVICE_ROLE_KEY: SB.key, SUPABASE_SECRET_KEY: '', NEXT_PUBLIC_SUPABASE_URL: '' });
 fs.mkdirSync(path.join(tmp, '.data')); const root = path.join(__dirname, '..');
-const srv = spawn('node', [path.join(root, 'dev-server.js')], { cwd: root, env: Object.assign(env, {}) });
+const srv = spawn('node', [path.join(root, 'scripts', 'api-server.js')], { cwd: root, env: Object.assign(env, {}) });
 const stop = () => { srv.kill(); if (mock) mock.close(); };
 let cookie = '', n = 0;
 const call = async (m, p, body, o) => { o = o || {}; const h = { 'Content-Type': 'application/json' }; if (o.cookie !== false && cookie) h.Cookie = cookie; if (o.csrf !== false && m !== 'GET') h['X-Hub-Admin'] = '1';
@@ -35,7 +35,7 @@ const ok = (name, fn) => fn().then(() => { n++; console.log('ok  ', name); }, e 
     const p = (await call('GET', '/public')).j.settings; assert.equal(p.links.youtube, 'https://youtube.com/@x'); assert.equal(p.announcement.tone, 'success');
     assert.equal((await call('PUT', '/admin/settings', { links: { youtube: 'javascript:alert(1)' } })).s, 422); });
   await ok('youtube: pinned needs an id; parsers', async () => {
-    const yt = require('../api/_lib/youtube.js');
+    const yt = require('../lib/youtube.js');
     assert.equal((await call('POST', '/admin/youtube/preview', { mode: 'pinned', pinned: '' })).s, 400);
     assert.equal(yt.parseVideoId('https://youtu.be/dQw4w9WgXcQ?t=4'), 'dQw4w9WgXcQ'); assert.equal(yt.parseVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&x=1'), 'dQw4w9WgXcQ'); assert.equal(yt.parseVideoId('https://www.youtube.com/shorts/abcdefghijk'), 'abcdefghijk'); assert.equal(yt.parseVideoId('nope'), null);
     const f = yt.parseFeed('<feed><entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>عنوان &amp; تجربة</title><author><name>قناة</name></author><published>2026-12-01T10:00:00+00:00</published></entry><entry><yt:videoId>BBBBBBBBBBB</yt:videoId><title>تاني</title><published>2026-11-01T10:00:00+00:00</published></entry></feed>');

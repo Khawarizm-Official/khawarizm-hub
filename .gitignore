@@ -1,4 +1,8 @@
 .env
 .data/
+.next/
+out/
 node_modules/
 .vercel/
+*.tsbuildinfo
+.DS_Store

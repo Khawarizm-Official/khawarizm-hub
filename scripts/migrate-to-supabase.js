@@ -4,7 +4,7 @@
    Usage:  node scripts/migrate-to-supabase.js [--file .data/store.json] [--dry] [--allow-local]       Re-running is safe (upserts by id). */
 const fs = require('fs'), path = require('path');
 try { fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8').split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/); if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }); } catch (_) { /* no .env */ }
-const db = require('../api/_lib/db'), args = process.argv.slice(2), dry = args.includes('--dry'), fi = args.indexOf('--file');
+const db = require('../lib/db'), args = process.argv.slice(2), dry = args.includes('--dry'), fi = args.indexOf('--file');
 const CONTENT = ['opportunities', 'courses', 'groups', 'activities', 'suggestions'], KEYS = CONTENT.map(c => 'hub:' + c).concat(['hub:settings', 'hub:ai_tokens', 'hub:ai_proposals', 'hub:ai_audit']);
 async function fromUpstash() {
   const U = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL, T = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;

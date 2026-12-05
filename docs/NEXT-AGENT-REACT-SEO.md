@@ -1,5 +1,10 @@
 # Brief: migrate Khawarizm Hub to React/Next.js (cache + preload + perfect SEO)
 
+> **Status: completed** on branch `refactor/nextjs`. The app lives in `app/` with shared
+> code in `components/` and `lib/`; the old `assets/`, `api/`, `shared/` and root HTML
+> files no longer exist. Paths in the mapping table below describe the pre-migration
+> project, not the current tree — use `../AGENT.md` §5 for the live structure.
+
 Read `../AGENT.md` first. This HTML project is the finished design/behavior reference. Do **not** redesign.
 
 ## Goal
