@@ -1,0 +1,9 @@
+/* Entry stylesheet. Order matters: tokens -> base -> layout -> components -> pages -> motion -> responsive.
+   Production build should bundle these into one file (see docs/NEXT-AGENT-REACT-SEO.md). */
+@import url("tokens.css");
+@import url("base.css");
+@import url("layout.css");
+@import url("components.css");
+@import url("pages.css");
+@import url("motion.css");
+@import url("responsive.css");

@@ -1,0 +1,28 @@
+# Content model: everything that can be updated or added
+
+Single source: `shared/schema.js` (drives validation, the admin forms and labels). Edit content in **/admin**.
+Status: **Live** = editable in /admin today. **Phase 2** = defined, not built yet.
+
+| Area | What you can change | Where it shows | Status |
+|---|---|---|---|
+| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة), status, country, funding, org, deadline, summary, eligibility[], benefits[], steps[], official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters), details page, related list | **Live** |
+| Opportunity auto-status | an "open" opportunity whose deadline passed is shown as "انتهت" automatically | all lists | **Live** |
+| **Courses** | title, status (قريبًا/متاح), level, duration, description, link, order, published | `/courses` | **Live** |
+| **Groups** | name, description, WhatsApp link, Telegram link, members text, order, published | `/community#groups` | **Live** |
+| **Activities** | title, status (شغال/قريبًا/خلص), date text, link, published | `/community` | **Live** |
+| **Suggestions inbox** | read what visitors send, mark new/read/done, delete (visitors cannot edit) | admin only | **Live** |
+| **Links & social accounts** | YouTube channel, official site, official About page, official Services page, WhatsApp, Telegram, Facebook, LinkedIn, Instagram, TikTok, X, email | header/footer/hero buttons everywhere (`data-link`) | **Live** |
+| **Announcement bar** | on/off, text, button label + link, tone (عادي/خبر حلو/تنبيه) | top of every page (e.g. "courses launched") | **Live** |
+| **Home video card** | mode: always the latest upload, or a pinned video; channel (URL/@handle/ID); hide Shorts | home hero | **Live** |
+| Hero copy (title, subtitle, buttons) | text fields | home | Phase 2 |
+| Services cards (home) | title, description, icon, status | home | Phase 2 |
+| About / official-site cards text | text + links | `/about` | Phase 2 |
+| Taxonomy (types, statuses, countries, funding) | add/rename categories | filters, chips | Phase 2 (today: edit `shared/schema.js`) |
+| Per-opportunity SEO (title/description/OG image) | text + image | meta tags | Phase 2 (with the Next.js step) |
+| Images / uploads | cover image per opportunity/course | cards | Phase 2 (Vercel Blob) |
+| Courses -> lessons, exams, progress | full LMS | course player | Later |
+| User accounts (save opportunities) | login, favorites | whole site | Much later (not now) |
+| Multi-admin / roles / audit log | accounts, history | admin | Later (today: one admin from env) |
+| **AI/MCP access** | tokens with per-content-type permissions, approval queue, audit log, kill switch (`docs/MCP.md`) | /admin → الذكاء الاصطناعي | **Live** |
+
+Rules for any new editable thing: add it to `shared/schema.js` (field, label, type, limits), add the public rendering (component), and extend `scripts/test-api.js`.

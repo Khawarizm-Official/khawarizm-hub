@@ -1,0 +1,17 @@
+{
+  "name": "khawarizm-hub",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Khawarizm Hub - static site + one Vercel serverless API (Supabase) + /admin",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "node dev-server.js",
+    "test:api": "node scripts/test-api.js && TEST_BACKEND=mock node scripts/test-api.js",
+    "migrate": "node scripts/migrate-to-supabase.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.12.1"
+  }
+}

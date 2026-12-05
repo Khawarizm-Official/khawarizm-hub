@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المجتمع | مجتمع خوارزم</title>
+<meta name="description" content="جروبات خوارزم وأنشطتها وورشها، ونموذج لاقتراح تحسينات.">
+<meta name="theme-color" content="#FBF6EA">
+<link rel="canonical" href="https://khawarizmhun.vercel.app/community">
+<meta property="og:type" content="website"><meta property="og:locale" content="ar_AR"><meta property="og:title" content="المجتمع | مجتمع خوارزم"><meta property="og:description" content="جروبات خوارزم وأنشطتها وورشها، ونموذج لاقتراح تحسينات.">
+<link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=Cairo:wght@800&family=IBM+Plex+Mono:wght@500&family=Playpen+Sans+Arabic:wght@500&family=Readex+Pro:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body data-page="community">
+<a class="skip-link" href="#main">تخطي للمحتوى</a>
+<hub-announcement></hub-announcement>
+<hub-header></hub-header>
+<main id="main">
+<section class="container section" id="groups" style="padding-top:52px">
+  <p class="t-eyebrow">المجتمع</p>
+<h1 class="t-h3">جروباتنا <span class="mark">وأنشطتنا</span></h1>
+<p class="t-body-lg muted" style="max-width:640px">انضم للجروب اللي يناسبك، وشوف شغالين على إيه.</p>
+  <hub-groups></hub-groups>
+</section>
+<section class="container section--tight"><p class="t-eyebrow">النشاط</p>
+<h2 class="t-h3">شغالين على <span class="mark">إيه؟</span></h2><hub-activities></hub-activities></section>
+<section class="container section--tight" id="suggest">
+  <div class="card sketch fill-yellow pad-lg split split--top" style="gap:44px">
+    <div><span class="icon-tile sketch"><hub-icon name="bulb" size="32"></hub-icon></span><h2 class="t-h3 mt-1">اقترح <span class="mark" style="background:#fff">تحسين</span></h2><p class="t-body-lg" style="margin-top:12px">فكرة، مشكلة، أو فرصة عايزينا نعرضها؟ ابعتها هنا.</p></div>
+    <form id="suggest-form" action="suggestion-sent.html" method="get" style="flex:1.2">
+      <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="field"><label for="s-name">الاسم (اختياري)</label><input id="s-name" name="name" class="input" placeholder="[اسمك]"></div>
+      <div class="field"><span class="label" id="s-kind">نوع الاقتراح</span><div class="choice" role="radiogroup" aria-labelledby="s-kind"><input type="radio" name="kind" id="k1" value="idea" checked><label class="chip" for="k1">فكرة</label><input type="radio" name="kind" id="k2" value="problem"><label class="chip" for="k2">مشكلة</label><input type="radio" name="kind" id="k3" value="opportunity"><label class="chip" for="k3">فرصة نعرضها</label></div></div>
+      <div class="field"><label for="s-text">اقتراحك</label><textarea id="s-text" name="text" class="input" rows="4" placeholder="اكتب هنا..." required></textarea></div>
+      <p class="hand-note" data-form-msg role="alert" style="margin-bottom:12px"></p>
+      <button class="btn sketch" type="submit">ابعت الاقتراح ←</button>
+    </form>
+  </div>
+</section>
+</main>
+<hub-footer></hub-footer>
+<script defer src="shared/schema.js"></script>
+<script defer src="assets/js/icons.js"></script>
+<script defer src="assets/js/data/site.js"></script>
+<script defer src="assets/js/data/opportunities.js"></script>
+<script defer src="assets/js/data/fallback.js"></script>
+<script defer src="assets/js/api.js"></script>
+<script defer src="assets/js/components.js"></script>
+<script defer src="assets/js/pages/community.js"></script>
+<script defer src="assets/js/main.js"></script>
+</body>
+</html>

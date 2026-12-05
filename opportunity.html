@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تفاصيل الفرصة | مجتمع خوارزم</title>
+<meta name="description" content="تفاصيل الفرصة: الجهة، الشروط، المميزات، وطريقة التقديم.">
+<meta name="theme-color" content="#FBF6EA">
+<link rel="canonical" href="https://khawarizmhun.vercel.app/opportunity">
+<meta property="og:type" content="website"><meta property="og:locale" content="ar_AR"><meta property="og:title" content="تفاصيل الفرصة | مجتمع خوارزم"><meta property="og:description" content="تفاصيل الفرصة: الجهة، الشروط، المميزات، وطريقة التقديم.">
+<link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=Cairo:wght@800&family=IBM+Plex+Mono:wght@500&family=Playpen+Sans+Arabic:wght@500&family=Readex+Pro:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body data-page="opportunities">
+<a class="skip-link" href="#main">تخطي للمحتوى</a>
+<hub-announcement></hub-announcement>
+<hub-header></hub-header>
+<main id="main">
+<section class="container" style="padding-top:36px;padding-bottom:84px" id="detail">
+  <nav class="crumbs t-small" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> / <a href="opportunities.html">الفرص</a> / <span data-bind="crumb"></span></nav>
+  <header class="card sketch fill-blue pad-lg" style="padding:36px;margin-bottom:44px">
+    <div class="cluster"><span class="chip bg-yellow" data-bind="type"></span><span class="chip bg-green" data-bind="funding"></span><span class="chip" data-bind="status"></span></div>
+    <h1 class="t-h3" style="margin:14px 0 10px" data-bind="title"></h1>
+    <p class="t-body-lg"><span data-bind="org"></span> · آخر موعد <span data-bind="deadline"></span></p>
+  </header>
+  <div class="split split--top">
+    <div class="detail__main" style="flex:2">
+      <section><h2>نبذة</h2><p class="placeholder" style="min-height:88px" data-bind="summary"></p></section>
+      <section><h2>الشروط</h2><ul data-list="eligibility"></ul></section>
+      <section><h2>المميزات</h2><ul data-list="benefits"></ul></section>
+      <section><h2>طريقة التقديم</h2><ol data-list="steps"></ol></section>
+    </div>
+    <aside class="card sketch pad detail__aside" style="padding:26px"><h2 class="t-h4" style="margin-top:0">ملخص سريع</h2>
+      <dl style="margin:0"><div class="facts"><dt>الجهة</dt><dd class="placeholder" data-bind="org"></dd></div><div class="facts"><dt>الدولة</dt><dd class="placeholder" data-bind="country"></dd></div><div class="facts"><dt>الحالة</dt><dd class="placeholder" data-bind="status"></dd></div><div class="facts"><dt>آخر موعد</dt><dd class="placeholder" data-bind="deadline"></dd></div></dl>
+      <a class="btn btn--block sketch mt-2" data-apply href="#" rel="noopener">قدّم من الرابط الرسمي ↗</a>
+      <p class="hand-note center mt-1">التقديم بيتم عند الجهة نفسها</p></aside>
+  </div>
+  <div class="mt-4"><p class="t-eyebrow">كمان</p>
+<h2 class="t-h3">فرص <span class="mark">ممكن تعجبك</span></h2><div class="grid grid--3 mt-3" id="related"></div></div>
+</section>
+<section class="container section" id="not-found" hidden><div class="empty card sketch"><hub-icon name="question" size="54" stroke="1.8"></hub-icon><h1 class="t-h3">الفرصة دي مش موجودة</h1><p class="muted">يمكن الرابط اتغير أو الفرصة اتشالت.</p><a class="btn sketch mt-2" href="opportunities.html">كل الفرص</a></div></section>
+</main>
+<hub-footer></hub-footer>
+<script defer src="shared/schema.js"></script>
+<script defer src="assets/js/icons.js"></script>
+<script defer src="assets/js/data/site.js"></script>
+<script defer src="assets/js/data/opportunities.js"></script>
+<script defer src="assets/js/data/fallback.js"></script>
+<script defer src="assets/js/api.js"></script>
+<script defer src="assets/js/components.js"></script>
+<script defer src="assets/js/pages/opportunity.js"></script>
+<script defer src="assets/js/main.js"></script>
+</body>
+</html>
