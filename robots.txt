@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
-Sitemap: https://khawarizmhun.vercel.app/sitemap.xml
+Sitemap: https://khawarizmhub.vercel.app/sitemap.xml

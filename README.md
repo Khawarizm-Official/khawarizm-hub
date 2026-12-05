@@ -5,7 +5,7 @@ Static, build-free HTML/CSS/JS with a small component system. Start with **AGENT
 Quick look (placeholder data, no API): double-click `index.html`. /admin opens in preview mode.
 Full run (API + admin): `cp .env.example .env`, fill `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`, then `node dev-server.js` -> http://localhost:3000 and http://localhost:3000/admin.
 Tests: `npm run test:api`.
-Deploy: Vercel (https://khawarizmhun.vercel.app): env vars + Supabase, see `docs/SUPABASE.md` and AGENT.md §6b.
+Deploy: Vercel (https://khawarizmhub.vercel.app): env vars + Supabase, see `docs/SUPABASE.md` and AGENT.md §6b.
 
 - Let an AI add content (MCP, permissions, approval queue): `docs/MCP.md`
 - Edit content (opportunities, courses, groups, links, announcement, YouTube): **/admin**

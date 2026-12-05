@@ -1,6 +1,6 @@
 # Hub MCP: letting an AI add and manage content, with permissions you control
 
-**Endpoint:** `POST https://khawarizmhun.vercel.app/api/mcp` (MCP Streamable HTTP, stateless, JSON responses; protocol versions 2025-06-18 / 2025-03-26 / 2024-11-05).
+**Endpoint:** `POST https://khawarizmhub.vercel.app/api/mcp` (MCP Streamable HTTP, stateless, JSON responses; protocol versions 2025-06-18 / 2025-03-26 / 2024-11-05).
 **Auth:** `Authorization: Bearer hubmcp_...` (a token you create in **/admin → الذكاء الاصطناعي**). Tokens are shown once and stored only as a SHA-256 hash.
 **Kill switch:** /admin → الذكاء الاصطناعي → "تشغيل وصول الـ AI". Off by default. When off, every token is rejected (HTTP 503).
 
@@ -33,8 +33,8 @@ A new field or content type added to the schema appears in the tools automatical
 /admin → الذكاء الاصطناعي → قايمة المراجعة: every pending proposal shows what the AI wants (create / update / delete / settings), with the exact data. Approve applies it through the normal content layer; reject discards it. The nav badge shows how many are waiting.
 
 ## Connect a client
-- Claude Code: `claude mcp add --transport http khawarizm-hub https://khawarizmhun.vercel.app/api/mcp --header "Authorization: Bearer <token>"`
-- Clients that read a JSON config (Claude Desktop, Cursor...) through `mcp-remote`: `{"mcpServers":{"khawarizm-hub":{"command":"npx","args":["-y","mcp-remote","https://khawarizmhun.vercel.app/api/mcp","--header","Authorization: Bearer <token>"]}}}` (check your client's docs for header syntax).
+- Claude Code: `claude mcp add --transport http khawarizm-hub https://khawarizmhub.vercel.app/api/mcp --header "Authorization: Bearer <token>"`
+- Clients that read a JSON config (Claude Desktop, Cursor...) through `mcp-remote`: `{"mcpServers":{"khawarizm-hub":{"command":"npx","args":["-y","mcp-remote","https://khawarizmhub.vercel.app/api/mcp","--header","Authorization: Bearer <token>"]}}}` (check your client's docs for header syntax).
 - Clients that only accept a URL (no headers): set the env var `MCP_ALLOW_URL_TOKEN=1` and use `.../api/mcp?token=<token>`. **Less safe** (URLs end up in logs): use a narrow, expiring token. Off by default.
 - OAuth (needed by some hosted connectors) is not implemented.
 

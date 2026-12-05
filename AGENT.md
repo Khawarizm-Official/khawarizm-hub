@@ -96,7 +96,7 @@ Opportunity {
 Taxonomy (labels) is in `site.js → HUB.taxonomy`. Future AI/MCP writer must emit exactly this shape.
 
 ## 6b. Admin, API, storage and YouTube (added Dec 2026)
-- **Production URL:** https://khawarizmhun.vercel.app (spelled exactly as the owner gave it; confirm it is not a typo for "hub").
+- **Production URL:** https://khawarizmhub.vercel.app (spelled exactly as the owner gave it; confirm it is not a typo for "hub").
 - **/admin**: one admin, username + password from env (`ADMIN_USERNAME`, `ADMIN_PASSWORD`), session = HMAC-signed HttpOnly SameSite=Strict cookie (`SESSION_SECRET`, 12h), constant-time compare, login rate limit (8 / 15 min / IP), CSRF header `X-Hub-Admin: 1` + origin check on mutations. No email login, no accounts. If the server is unreachable (file://) /admin offers an in-memory **preview mode** for design review.
 - **API contract** (stable; keep it in the Next.js migration): `GET /api/public`, `GET /api/youtube/latest`, `POST /api/suggestions`, `POST /api/auth/login|logout`, `GET /api/auth/session`, `GET /api/admin/overview`, `GET|POST /api/admin/:collection`, `PUT|DELETE /api/admin/:collection/:id`, `GET|PUT /api/admin/settings`, `POST /api/admin/youtube/preview`. Collections: opportunities, courses, groups, activities, suggestions. Everything editable is listed in `docs/CONTENT-MODEL.md`.
 - **Storage:** Supabase Postgres via its REST API (`api/_lib/db.js`, no SDK). Env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (server only; the Vercel Marketplace integration sets them). Schema, RLS and 2 SQL functions in `supabase/migrations/`. One row per item (`hub_items`), settings row, AI tables, atomic rate limiter. Without Supabase: local `.data/db.json` in dev and **ephemeral /tmp on Vercel (data is lost; the admin shows a red warning)**. Old Upstash data: `scripts/migrate-to-supabase.js`. Details: `docs/SUPABASE.md`.
@@ -108,7 +108,7 @@ Taxonomy (labels) is in `site.js → HUB.taxonomy`. Future AI/MCP writer must em
 
 ## 7. Status and known gaps
 Done: all pages above, filters + search + empty/loading states, mobile header, motion layer, 9 social icons, footer, data layer, smoke-tested in headless Chromium (pages render, filters work, mobile burger shows, no horizontal overflow). **Not** visually reviewed pixel-by-pixel — do a visual pass.
-Also done (Dec 2026): /admin, the whole API, YouTube integration, suggestions inbox, announcement bar, real data loading, canonical URLs on khawarizmhun.vercel.app, sitemap.xml + robots.txt, API tests (22 passing, incl. MCP) and a browser run of login → create → publish → public page → detail → suggestion.
+Also done (Dec 2026): /admin, the whole API, YouTube integration, suggestions inbox, announcement bar, real data loading, canonical URLs on khawarizmhub.vercel.app, sitemap.xml + robots.txt, API tests (22 passing, incl. MCP) and a browser run of login → create → publish → public page → detail → suggestion.
 Open:
 - Real values in the admin: links/accounts, first opportunities, groups (everything shows empty states until then).
 - Supabase must be connected (SQL run + env vars) before real use, otherwise data is ephemeral on Vercel. Purge and live Supabase calls were not run from the build sandbox: do the 4 checks at the end of `docs/SUPABASE.md` after deploy.
