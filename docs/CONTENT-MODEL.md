@@ -1,6 +1,6 @@
 # Content model: everything that can be updated or added
 
-Single source: `lib/schema.js` (drives validation, the admin forms and labels). Edit content in **/admin**.
+Single source: `src/shared/schema/` (drives validation, the admin forms and labels). Edit content in **/admin**.
 Status: **Live** = editable in /admin today. **Phase 2** = defined, not built yet.
 
 | Area | What you can change | Where it shows | Status |
@@ -17,7 +17,7 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 | Hero copy (title, subtitle, buttons) | text fields | home | Phase 2 |
 | Services cards (home) | title, description, icon, status | home | Phase 2 |
 | About / official-site cards text | text + links | `/about` | Phase 2 |
-| Taxonomy (types, statuses, countries, funding) | add/rename categories | filters, chips | Phase 2 (today: edit `lib/schema.js`) |
+| Taxonomy (types, statuses, countries, funding) | add/rename categories | filters, chips | Phase 2 (today: edit `src/shared/schema/`) |
 | Per-opportunity SEO (title/description/OG image) | text + image | meta tags | Phase 2 (with the Next.js step) |
 | Images / uploads | cover image per opportunity/course | cards | Phase 2 (Vercel Blob) |
 | Courses -> lessons, exams, progress | full LMS | course player | Later |
@@ -25,4 +25,4 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 | Multi-admin / roles / audit log | accounts, history | admin | Later (today: one admin from env) |
 | **AI/MCP access** | tokens with per-content-type permissions, approval queue, audit log, kill switch (`docs/MCP.md`) | /admin → الذكاء الاصطناعي | **Live** |
 
-Rules for any new editable thing: add it to `lib/schema.js` (field, label, type, limits), add the public rendering (component), and extend `scripts/test-api.js`.
+Rules for any new editable thing: add it to `src/shared/schema/` (field, label, type, limits), add the public rendering (component), and extend `scripts/test-api.ts`.

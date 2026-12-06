@@ -1,0 +1,81 @@
+/* ===== Header ===== */
+.site-header {
+  position: relative;
+}
+.site-header__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 84px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.brand__logo {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  background: var(--white);
+  border: var(--bw) solid var(--ink);
+  border-radius: 12px;
+  padding: 2px;
+}
+.brand__name {
+  font: 700 20px/28px var(--font-ui);
+}
+.nav {
+  display: flex;
+  gap: 26px;
+  font: 500 16px/28px var(--font-ui);
+}
+.nav a {
+  color: var(--ink);
+  text-decoration: none;
+  padding: 4px 2px;
+  border-bottom: 3px solid transparent;
+}
+.nav a:hover,
+.nav a[aria-current='page'] {
+  border-bottom-color: var(--gold);
+}
+.rule {
+  border-top: var(--bw) solid var(--ink);
+  filter: url(#hub-rough);
+}
+.menu-toggle {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.burger {
+  display: none;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  --r: 50%;
+}
+.menu-toggle:focus-visible ~ .site-header__bar .burger {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.mmenu {
+  display: none;
+  padding-block: 18px 22px;
+}
+.mmenu__link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  margin-bottom: 14px;
+  font: 600 16px/28px var(--font-ui);
+  color: var(--ink);
+  text-decoration: none;
+}

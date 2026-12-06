@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTypescript from 'eslint-config-next/typescript';
 
-/** Restricts imports so each layer only depends on the layers below it (see src/*/README.md). */
+/** Restricts imports so each layer only depends on the layers below it (see the README of each src folder). */
 function forbidImports(files, patterns, message) {
   return {
     files,

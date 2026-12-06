@@ -7,11 +7,16 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "node scripts/build-admin-bundle.js && next dev",
-    "build": "node scripts/build-admin-bundle.js && next build",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
-    "test:api": "node scripts/test-api.js && TEST_BACKEND=mock node scripts/test-api.js",
-    "migrate": "node scripts/migrate-to-supabase.js"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:api": "tsx scripts/test-api.ts && TEST_BACKEND=mock tsx scripts/test-api.ts",
+    "migrate": "tsx scripts/migrate-to-supabase.ts",
+    "check": "npm run typecheck && npm run lint && npm run test:api"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.1",

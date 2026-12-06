@@ -88,7 +88,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     try {
       await fetch(BASE + '/');
       break;
-    } catch (_) {
+    } catch {
       await new Promise((r) => setTimeout(r, 150));
     }
   }

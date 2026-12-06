@@ -25,66 +25,65 @@ The Hub is the community front door of Khawarizm (Arabic, RTL, Egyptian-dialect 
 ## 3. Design language (decided — do not change without being asked)
 - **Light theme only** for now (cream paper + dotted grid). A dark theme was explored and rejected for v1.
 - **Hand-drawn "Excalidraw / whiteboard" style**, inspired by codinggopher.com: wobbly borders (SVG turbulence filter), hard offset shadows, hatched fills, highlighter marks, squiggle underlines that draw in, small handwritten annotations with arrows. Secondary reference: mosalah-team.com (Arabic, warm, chunky gold buttons, friendly tone).
-- Colors come from the Khawarizm logo (gold + blue on navy). Gold = primary action, blue = links/accents, navy ink = text/borders/footer. All tokens: `app/styles/tokens.css`.
+- Colors come from the Khawarizm logo (gold + blue on navy). Gold = primary action, blue = links/accents, navy ink = text/borders/footer. All tokens: `src/styles/tokens.css`.
 - Fonts (from the owner's Figma type scale): **Cairo ExtraBold** headings, **Readex Pro** (H4, eyebrow, labels, buttons, nav), **Almarai** body, **IBM Plex Mono** code, plus **Playpen Sans Arabic** only for tiny hand notes.
   Scale: H2 56/72, H3 40/56, H4 24/36, eyebrow 16/28, label 13/20, body-lg 20/36, body 16/30, small 14/26, button 15/24, code 13/20. Mobile: H2→44/60, H3→36/50, H4→20/32 (Figma Mobile H1/H2/H4).
-- Icons: hand-drawn stroke icons only, registry in `lib/icons.js` (social: YouTube, WhatsApp, Telegram, Facebook, LinkedIn, Instagram, TikTok, X, mail; category: cap, trophy, book, pencil; misc). No emoji, no icon fonts, no brand-logo images.
-- Motion: button press (moves into its shadow), card lift, section rise, squiggle/arrow/check "draw-in", skeleton shimmer, filtered cards pop in. **Always** respect `prefers-reduced-motion` (already in `app/styles/motion.css`). The section `rise` keyframe starts at `opacity:.001` (not `0`) so LCP can record the first paint without changing the visible fade.
+- Icons: hand-drawn stroke icons only, registry in `src/shared/icons/paths.ts` (social: YouTube, WhatsApp, Telegram, Facebook, LinkedIn, Instagram, TikTok, X, mail; category: cap, trophy, book, pencil; misc). No emoji, no icon fonts, no brand-logo images.
+- Motion: button press (moves into its shadow), card lift, section rise, squiggle/arrow/check "draw-in", skeleton shimmer, filtered cards pop in. **Always** respect `prefers-reduced-motion` (already in `src/styles/motion.css`). The section `rise` keyframe starts at `opacity:.001` (not `0`) so LCP can record the first paint without changing the visible fade.
 - Accessibility: real `<a>/<button>/<label>/<input>`, visible focus ring, skip link, text contrast ≥ 4.5:1, `aria-label` on icon-only controls, decorative SVG `aria-hidden`.
 - Logo: `public/assets/img/logo.jpg` (gold/blue scholar head inside an arch). It is white-backed, so it always sits in a white tile.
 
 ## 4. Pages (all pre-login, Next.js App Router)
 | Route | File | Purpose |
 |---|---|---|
-| `/` | `app/(site)/page.js` | Hero + latest video, how it works (3 steps), latest 3 opportunities, services, community CTA |
-| `/opportunities` | `app/(site)/opportunities/page.js` | Search + filters (type, status, country, query) + grid + empty state |
-| `/opportunities/[id]` | `app/(site)/opportunities/[id]/page.js` | Details: summary, eligibility, benefits, how to apply, quick facts, official-link button, related |
-| `/community` | `app/(site)/community/page.js` | Groups, activities, suggestion form (`#groups`, `#suggest`) |
-| `/courses` | `app/(site)/courses/page.js` | "Coming soon" + how to learn a course dropped without signing up |
-| `/about` | `app/(site)/about/page.js` | Links to the official site's About and Services pages + why Hub ≠ official site |
-| `/suggestion-sent` | `app/(site)/suggestion-sent/page.js` | Success after the suggestion form |
-| `/admin` | `app/(admin)/admin/page.js` | Login + dashboard (noindex) |
-| 404 | `app/not-found.js` + `app/(site)/not-found.js` | Not found |
+| `/` | `src/features/home/` (route `src/app/(site)/page.tsx`) | Hero + latest video, how it works (3 steps), latest 3 opportunities, services, community CTA |
+| `/opportunities` | `src/features/opportunities/pages/OpportunitiesPage.tsx` | Search + filters (type, status, country, query) + grid + empty state |
+| `/opportunities/[id]` | `src/features/opportunities/pages/OpportunityDetailPage.tsx` | Details: summary, eligibility, benefits, how to apply, quick facts, official-link button, related |
+| `/community` | `src/features/community/` | Groups, activities, suggestion form (`#groups`, `#suggest`) |
+| `/courses` | `src/features/courses/` | "Coming soon" + how to learn a course dropped without signing up |
+| `/about` | `src/features/about/` | Links to the official site's About and Services pages + why Hub ≠ official site |
+| `/suggestion-sent` | `src/features/suggestions/SuggestionSentPage.tsx` | Success after the suggestion form |
+| `/admin` | `src/features/admin/` (route `src/app/(admin)/admin/page.tsx`) | Login + dashboard (noindex) |
+| 404 | `src/app/not-found.tsx` + `src/app/(site)/not-found.tsx` | Not found |
 
-Legacy URLs: `*.html` permanent-redirects in `next.config.mjs`; `/opportunity.html?id=` is
-rewritten to `app/(site)/opportunity/page.js`, which redirects to `/opportunities/[id]`.
+Legacy URLs: `*.html` permanent-redirects in `next.config.ts`; `/opportunity.html?id=` is
+rewritten to `src/app/(site)/opportunity/page.tsx`, which redirects to `/opportunities/[id]`.
 Mobile: every page is responsive (breakpoint 820px); the header collapses to a burger menu.
 Design source of truth for visuals: the Claude design canvas https://claude.ai/artifact/H74kr9NUgn9H77yo9RrNT7 (desktop pages, 390px mobile boards, states sheet).
 
 ## 5. Project structure and conventions
+TypeScript (strict), Next.js App Router, `@/*` → `src/*`. Each layer only imports from the layers below it
+(enforced by ESLint `no-restricted-imports`):
+
 ```
-app/                         Next.js App Router (JS, aliases via jsconfig.json)
-  layout.js                  fonts, global CSS, root metadata
-  (site)/                    public pages + header/footer/announcement + site JSON-LD
-  (site)/opportunities/[id]/ detail page, metadata, Article JSON-LD, dynamic OG image
-  (admin)/                   noindex admin shell (admin.css imported here only)
-  api/[...slug]/route.js     adapter around lib/api-handler.js (same API contract)
-  sitemap.js robots.js       generated sitemap.xml + robots.txt
-  opengraph-image.js         default 1200×630 OG image
-  styles/                    tokens → base → layout → components → pages → motion → responsive
-components/                  Header, Footer, OpportunityCard, OppList, Groups, forms, Icon…
-lib/schema.js                content structure: API validation, admin forms AND the public site
-lib/api-handler.js           the whole API (auth, CRUD, public bundle, YouTube, suggestions, MCP)
-lib/db.js cache.js content.js  Supabase/local file, cache purge, the ONE write path
-lib/data.js                  public bundle read + ISR cache + last-good fallback
-lib/site.js                  nav, default links, social, footer
-lib/fallback-data.js         PLACEHOLDER data shown only when the API is unreachable
-legacy/admin/admin.js        the admin app (forms generated from the schema)
-public/legacy/admin-bundle.js  generated by scripts/build-admin-bundle.js (do not edit by hand)
-scripts/test-api.js          integration tests (bun run test:api)
-docs/NEXT-AGENT-REACT-SEO.md brief for this migration
+src/app/        routes only: thin page/layout/route files that import from features/
+src/features/   one folder per product feature; each exposes an index.ts (its public API)
+                home · opportunities · community · courses · about · suggestions · youtube · admin
+src/server/     everything that runs only on the server: api/ (router + routes/) · db/ · content/ ·
+                auth/ · cache/ · ai/ · mcp/ · youtube/ · og/ · config/env.ts (the only process.env reader)
+src/shared/     used by server and browser: schema/ (content structure) · types/ · config/ ·
+                icons/ · lib/ · seo/ · ui/ (Icon, layout/Header, Footer, Announcement…)
+src/styles/     tokens → base → layout → components/ → pages/ → motion → responsive (import order = cascade)
+src/assets/fonts/  fonts used by next/font and the OG images
+scripts/        test-api.ts (integration tests), api-server.ts, mock-postgrest.ts, migrate-to-supabase.ts
+docs/           CONTENT-MODEL · MCP · SUPABASE · migration brief
 ```
+Each folder under `src/` has a short README.md. File naming: `PascalCase.tsx` components, `PascalCase.client.tsx`
+for components that run in the browser (never import `@/server`), `kebab-case.ts` for everything else.
+
 Rules:
-1. **One source per thing.** Colors/type/spacing only in `app/styles/tokens.css`. Links/nav/social only in `lib/site.js`. Content shape only in `lib/schema.js`. Icons only in `lib/icons.js`.
-2. **Reusable look = component + `components.css`**, never a copy-pasted inline style. Page-only layout goes in `pages.css`. Avoid `!important`.
+1. **One source per thing.** Colors/type/spacing only in `src/styles/tokens.css`. Links/nav/social/footer only in `src/shared/config/`. Content shape only in `src/shared/schema/` (+ the domain types in `src/shared/types/domain.ts`). Icons only in `src/shared/icons/paths.ts`.
+2. **Reusable look = component + a file in `src/styles/components/`**, never a copy-pasted inline style. Page-only layout goes in `src/styles/pages/`. Avoid `!important`.
 3. Naming: BEM-lite (`.card`, `.card__title`, `.chip--sm`), utilities for tokens (`.t-h3`, `.fill-yellow`, `.bg-green`, `.mt-2`).
 4. Hand-drawn surface: add class `sketch` (+ `fill-*`) to any box. Rounded variant `sketch--round`. Don't put `filter` on text.
-5. Links to external destinations use `data-link="<key>"` (keys in `lib/site.js` → `links`). Replace `#` values there once the real URLs exist.
+5. External destinations come from the `links` settings (defaults in `src/shared/config/links.ts`, edited in /admin).
 6. RTL first: use logical properties (`inset-inline`, `margin-inline`, `padding-block`). Arabic numerals in UI copy.
-7. Public pages are server components with `export const revalidate = 300`; read data through `lib/data.js`, never fetch the site's own API. Client components only where interaction is required (`OppList`, `SuggestForm`, `YouTubeCard`).
-8. Add a page: create `app/(site)/<route>/page.js` with `metadata` (title/description/canonical) and add it to `app/sitemap.js` if it is indexable. Add a component in `components/` and style in `components.css`.
-9. Add an opportunity: use `/admin` (or POST `/api/admin/opportunities`). `lib/fallback-data.js` is only a fallback.
-10. New editable field/collection: change `lib/schema.js` first; validation, the admin form and MCP tools follow automatically; then render it publicly and extend `scripts/test-api.js`.
+7. Public pages are server components with `export const revalidate = 300`; read data through `getPublicData()` (`src/server/content/public-data.ts`), never fetch the site's own API. Client components only where interaction is required (`OpportunityList`, `SuggestForm`, `YouTubeCard`, `Header`, the admin).
+8. Add a page: add `{ path, nav?, sitemap? }` to `src/shared/config/pages.ts` (navigation and sitemap follow), create `src/features/<name>/` with an `index.ts`, and a thin `src/app/(site)/<route>/page.tsx` that calls `createPageMetadata(...)` and re-exports the feature page.
+9. Add an opportunity: use `/admin` (or POST `/api/admin/opportunities`). `src/server/content/fallback-data.ts` is only a fallback.
+10. New editable field/collection: add it to the domain type in `src/shared/types/domain.ts` and to `src/shared/schema/collections/` first (a field key that is not a property of the type is a compile error); validation, the admin form and MCP tools follow automatically; then render it publicly and extend `scripts/test-api.ts`.
+11. New API endpoint: add a handler in `src/server/api/routes/` and one line in the route table in `src/server/api/router.ts`.
+12. Before finishing: `bun run check` (typecheck + lint + API tests). Format with `bun run format`.
 
 ## 6. Data model
 ```
@@ -101,20 +100,23 @@ Opportunity {
   updatedAt: 'YYYY-MM-DD'
 }
 ```
-Taxonomy (labels) is in `site.js → HUB.taxonomy`. Future AI/MCP writer must emit exactly this shape.
+Taxonomy (labels) is in `src/shared/schema/taxonomy.ts`. Future AI/MCP writer must emit exactly this shape.
 
 ## 6b. Admin, API, storage and YouTube (added Dec 2026)
 - **Production URL:** https://khawarizmhub.vercel.app (spelled exactly as the owner gave it; confirm it is not a typo for "hub").
 - **/admin**: one admin, username + password from env (`ADMIN_USERNAME`, `ADMIN_PASSWORD`), session = HMAC-signed HttpOnly SameSite=Strict cookie (`SESSION_SECRET`, 12h), constant-time compare, login rate limit (8 / 15 min / IP), CSRF header `X-Hub-Admin: 1` + origin check on mutations. No email login, no accounts. If the API is unreachable, `/admin` offers an in-memory **preview mode** for design review.
 - **API contract** (stable): `GET /api/public`, `GET /api/youtube/latest`, `POST /api/suggestions`, `POST /api/auth/login|logout`, `GET /api/auth/session`, `GET /api/admin/overview`, `GET|POST /api/admin/:collection`, `PUT|DELETE /api/admin/:collection/:id`, `GET|PUT /api/admin/settings`, `POST /api/admin/youtube/preview`. Collections: opportunities, courses, groups, activities, suggestions. Everything editable is listed in `docs/CONTENT-MODEL.md`.
-- **Storage:** Supabase Postgres via its REST API (`lib/db.js`, no SDK). Env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (server only; the Vercel Marketplace integration sets them). Schema, RLS and 2 SQL functions in `supabase/migrations/`. One row per item (`hub_items`), settings row, AI tables, atomic rate limiter. Without Supabase: local `.data/db.json` in dev and **ephemeral /tmp on Vercel (data is lost; the admin shows a red warning)**. Old Upstash data: `scripts/migrate-to-supabase.js`. Details: `docs/SUPABASE.md`.
-- **Public caching:** Vercel CDN (`Vercel-CDN-Cache-Control` 5 min + swr 1 day, cache tag `hub-public`), purged on EVERY write through `lib/content.js` (`lib/cache.js`), weak ETag/304, last-good fallback if the DB is down. Pages use Next ISR (`revalidate = 300`) and the API route calls `revalidatePath('/', 'layout')` after writes, so changes appear immediately; the TTL is the safety net.
+- **Storage:** Supabase Postgres via its REST API (`src/server/db/`, no SDK). Env `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (server only; the Vercel Marketplace integration sets them). Schema, RLS and 2 SQL functions in `supabase/migrations/`. One row per item (`hub_items`), settings row, AI tables, atomic rate limiter. Without Supabase: local `.data/db.json` in dev and **ephemeral /tmp on Vercel (data is lost; the admin shows a red warning)**. Old Upstash data: `scripts/migrate-to-supabase.ts`. Details: `docs/SUPABASE.md`.
+- **Public caching:** Vercel CDN (`Vercel-CDN-Cache-Control` 5 min + swr 1 day, cache tag `hub-public`), purged on EVERY write through `src/server/content/content-service.ts` (`src/server/cache/purge.ts`), weak ETag/304, last-good fallback if the DB is down. Pages use Next ISR (`revalidate = 300`) and the API route calls `revalidatePath('/', 'layout')` after writes, so changes appear immediately; the TTL is the safety net.
 - **YouTube (no API key):** channel RSS feed for the latest upload + oEmbed for any video. Modes in /admin → اليوتيوب: **latest** (always newest upload; optional "hide Shorts" = skips vertical videos, detected through oEmbed height>width, checks up to 8) or **pinned** (a specific video URL/ID). The channel can be a UC… ID, a channel URL or an @handle (handle is resolved by reading the channel page: best-effort; the UC ID is the reliable form) and can come from `YOUTUBE_CHANNEL_ID`. The home card is a click-to-play facade (thumbnail first, `youtube-nocookie` iframe on click). Feed limits: latest 15 uploads, includes Shorts/live. **Not verified against live YouTube from the build sandbox** (no outbound access there): parsers are unit-tested, the live fetch must be checked after deploy.
-- **Deploy (Vercel):** import the repo; Vercel detects Next.js (Bun lockfile is committed, build `bun run build`, output `.next`). Run `supabase/migrations/*.sql` in Supabase, add the Supabase integration (or `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`), `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`, optional `YOUTUBE_CHANNEL_ID`, redeploy, open `/admin`. `next.config.mjs` sets legacy redirects, security headers and noindex on /admin and /api; `vercel.json` only keeps the daily cron on `/api/health` (keeps a free Supabase project awake).
-- **AI access (MCP) — added Dec 2026.** `POST /api/mcp` (stateless Streamable HTTP) + /admin → الذكاء الاصطناعي. Per-token permission matrix (read none/published/all; create/update/delete/publish deny/approval/allow; denied fields; settings groups none/read/approval/write; YouTube preview), quotas, expiry, kill switch (`settings.ai.enabled`, off by default), approval queue, audit log. Code: `lib/ai.js` (tokens, permissions, proposals, audit), `lib/mcp.js` (tools generated from `lib/schema.js`), `lib/content.js` (the ONE write path used by admin, AI and the queue). Full design, rules and client setup: `docs/MCP.md`. Never bypass `content.js` and never add a write path that skips `ai.js` permission checks.
+- **Deploy (Vercel):** import the repo; Vercel detects Next.js (Bun lockfile is committed, build `bun run build`, output `.next`). Run `supabase/migrations/*.sql` in Supabase, add the Supabase integration (or `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`), `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`, optional `YOUTUBE_CHANNEL_ID`, redeploy, open `/admin`. `next.config.ts` sets legacy redirects, security headers and noindex on /admin and /api; `vercel.json` only keeps the daily cron on `/api/health` (keeps a free Supabase project awake).
+- **AI access (MCP) — added Dec 2026.** `POST /api/mcp` (stateless Streamable HTTP) + /admin → الذكاء الاصطناعي. Per-token permission matrix (read none/published/all; create/update/delete/publish deny/approval/allow; denied fields; settings groups none/read/approval/write; YouTube preview), quotas, expiry, kill switch (`settings.ai.enabled`, off by default), approval queue, audit log. Code: `src/server/ai/` (tokens, permissions, proposals, audit), `src/server/mcp/` (tools generated from `src/shared/schema/`), `src/server/content/content-service.ts` (the ONE write path used by admin, AI and the queue). Full design, rules and client setup: `docs/MCP.md`. Never bypass `content.js` and never add a write path that skips `ai.js` permission checks.
 - Security notes: the admin password is read from env as plain text (owner's choice): use a long one. Public suggestion endpoint is rate-limited (5/hour/IP) with a honeypot field. All URLs are validated (https/mailto/relative only) on the server and again before rendering.
 
 ## 7. Status and known gaps
+Done: the TypeScript + structure refactor (branch `refactor/typescript-structure`): all JS → strict TS, layered `src/`
+(app → features → shared/server), schema-typed collections, one route table for the API, the admin rewritten as React
+(no more generated bundle). Behavior unchanged: same HTML, CSS, headers, API responses and OG images.
 Done: the Next.js migration (branch `refactor/nextjs`): server-rendered public pages, ISR,
 per-page metadata/canonical/OG/Twitter, JSON-LD, dynamic OG images, sitemap/robots, legacy
 redirects, the unchanged API adapter and MCP, and the vanilla admin mounted at `/admin`.

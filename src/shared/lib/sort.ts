@@ -1,4 +1,9 @@
-type Sortable = { [key: string]: unknown; order?: unknown; updatedAt?: unknown; featured?: unknown };
+type Sortable = {
+  [key: string]: unknown;
+  order?: unknown;
+  updatedAt?: unknown;
+  featured?: unknown;
+};
 
 /** Most recently updated first. */
 export function byDate(a: Sortable, b: Sortable): number {

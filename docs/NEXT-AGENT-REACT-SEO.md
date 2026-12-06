@@ -40,7 +40,7 @@ Same site, same look, same URLs, as a Next.js (App Router, TypeScript) app that 
 - Optional PWA/offline shell later (not required).
 
 ## Admin and data
-Keep the MCP endpoint (`/api/mcp`, contract and permission rules in `docs/MCP.md`) exactly as is; reuse `api/_lib/{ai,mcp,content}.js`. Keep /admin behavior, env-based single admin (no email login), the data layer (`api/_lib/db.js`, Supabase, cache purge in `cache.js`) and `docs/CONTENT-MODEL.md`. After an admin write, call on-demand revalidation so pages update immediately instead of waiting for ISR.
+Keep the MCP endpoint (`/api/mcp`, contract and permission rules in `docs/MCP.md`) exactly as is; reuse `api/_lib/{ai,mcp,content}.js`. Keep /admin behavior, env-based single admin (no email login), the data layer (`api/_src/server/db/`, Supabase, cache purge in `cache.js`) and `docs/CONTENT-MODEL.md`. After an admin write, call on-demand revalidation so pages update immediately instead of waiting for ISR.
 
 ## Must keep
 Tokens, hand-drawn style, Egyptian-Arabic copy, no-login rule, placeholder policy (`[brackets]`), accessibility rules, reduced-motion support, mobile breakpoint behavior (820px).

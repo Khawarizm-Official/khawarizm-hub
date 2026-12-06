@@ -11,6 +11,7 @@ import type { CollectionDefinition, SettingsGroupDefinition } from './field-help
 import { settings } from './settings';
 import { taxonomy } from './taxonomy';
 
+export { labelsOf } from './field-helpers';
 export type {
   CollectionDefinition,
   FieldDefinition,
