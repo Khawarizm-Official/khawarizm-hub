@@ -1,0 +1,18 @@
+/** Small formatting and URL helpers used by server and client components. */
+
+const SAFE_URL_PATTERN = /^(https?:\/\/|mailto:|\/|#)/;
+
+/** Returns the URL when it is http(s), mailto, relative or an anchor; otherwise `#`. */
+export function safeUrl(url: string | undefined | null): string {
+  const value = url || '';
+  return SAFE_URL_PATTERN.test(value) ? value : '#';
+}
+
+/** Values in `[brackets]` are placeholders and get a dashed style. */
+export function isPlaceholder(text: unknown): boolean {
+  return /^\[/.test(String(text ?? ''));
+}
+
+export function arabicNumber(value: number): string {
+  return Number(value).toLocaleString('ar-EG');
+}

@@ -1,0 +1,144 @@
+import type { IconName } from '@/shared/icons';
+
+export type FieldType =
+  'text' | 'textarea' | 'lines' | 'url' | 'date' | 'number' | 'select' | 'bool';
+
+/** One editable field. Drives validation, the admin form and the AI (MCP) tool schemas. */
+export interface FieldDefinition<Key extends string = string> {
+  key: Key;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  max?: number;
+  min?: number;
+  maxItems?: number;
+  options?: Readonly<Record<string, string>>;
+  defaultValue?: string | number | boolean;
+  hint?: string;
+  readonly?: boolean;
+}
+
+/** Optional settings shared by every field helper. */
+export interface FieldOptions {
+  required?: boolean;
+  max?: number;
+  min?: number;
+  maxItems?: number;
+  hint?: string;
+  readonly?: boolean;
+  default?: string | number | boolean;
+}
+
+export interface SelectFieldOptions extends FieldOptions {
+  options: Readonly<Record<string, string>>;
+}
+
+type KeyOf<T> = keyof T & string;
+
+function buildField<Key extends string>(
+  key: Key,
+  label: string,
+  type: FieldType,
+  options: FieldOptions & { options?: Readonly<Record<string, string>> } = {},
+): FieldDefinition<Key> {
+  const { default: defaultValue, ...rest } = options;
+  const field: FieldDefinition<Key> = { key, label, type, ...rest };
+  if (defaultValue !== undefined) field.defaultValue = defaultValue;
+  return field;
+}
+
+export const textField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'text', options);
+
+export const textareaField = <Key extends string>(
+  key: Key,
+  label: string,
+  options?: FieldOptions,
+) => buildField(key, label, 'textarea', options);
+
+export const linesField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'lines', options);
+
+export const urlField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'url', options);
+
+export const dateField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'date', options);
+
+export const numberField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'number', options);
+
+export const boolField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'bool', options);
+
+export const selectField = <Key extends string>(
+  key: Key,
+  label: string,
+  options: SelectFieldOptions,
+) => buildField(key, label, 'select', options);
+
+/** The "published" switch shared by every public collection. */
+export const publishedField = () =>
+  boolField('published', 'منشور على الموقع', {
+    default: false,
+    hint: 'لو مقفول، بيفضل مسودة ومش بيظهر للزوار.',
+  });
+
+/** The "order" number shared by courses and groups (smaller comes first). */
+export const orderField = () =>
+  numberField('order', 'الترتيب (الأصغر الأول)', { default: 100, min: 0, max: 9999 });
+
+/** Picks the display label of each entry of a `{ key: { label } | string }` map. */
+export function labelsOf(
+  entries: Readonly<Record<string, string | { readonly label: string }>>,
+): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(entries)) {
+    labels[key] = typeof entry === 'string' ? entry : entry.label;
+  }
+  return labels;
+}
+
+export interface CollectionDefinition {
+  label: string;
+  singular: string;
+  icon: IconName;
+  /** Prefix of generated ids, e.g. `opp` -> `opp-lk3j2x9a`. */
+  prefix: string;
+  titleField: string;
+  /** Fields shown as badges in the admin list. */
+  badges: string[];
+  /** Fields shown as small meta text in the admin list. */
+  meta: string[];
+  /** The inbox collection cannot be created from the admin. */
+  noCreate?: boolean;
+  fields: FieldDefinition[];
+}
+
+interface CollectionInput<T> extends Omit<
+  CollectionDefinition,
+  'titleField' | 'badges' | 'meta' | 'fields'
+> {
+  titleField: KeyOf<T>;
+  badges: KeyOf<T>[];
+  meta: KeyOf<T>[];
+  fields: FieldDefinition<KeyOf<T>>[];
+}
+
+/** Declares a collection; a field key that is not a property of `T` is a compile error. */
+export function defineCollection<T>(input: CollectionInput<T>): CollectionDefinition {
+  return input;
+}
+
+export interface SettingsGroupDefinition {
+  label: string;
+  fields: FieldDefinition[];
+}
+
+/** Declares a settings group; a field key that is not a property of `T` is a compile error. */
+export function defineSettingsGroup<T>(input: {
+  label: string;
+  fields: FieldDefinition<KeyOf<T>>[];
+}): SettingsGroupDefinition {
+  return input;
+}
