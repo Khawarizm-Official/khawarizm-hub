@@ -1,0 +1,40 @@
+/* ===== Form ===== */
+.field {
+  margin-bottom: 18px;
+}
+.field > label,
+.field > .label {
+  display: block;
+  margin-bottom: 8px;
+  font: 600 var(--fs-body)/var(--lh-body) var(--font-ui);
+}
+.input {
+  width: 100%;
+  border: var(--bw) solid var(--ink);
+  border-radius: 12px 10px 14px 9px;
+  padding: 12px 16px;
+  font: inherit;
+  background: var(--white);
+  color: var(--ink);
+}
+.input:focus {
+  background: #fff9db;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  flex: 1;
+  min-width: 240px;
+}
+.search input {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  color: var(--ink);
+}

@@ -49,44 +49,33 @@ Legacy URLs are preserved: `*.html` permanent-redirects to the clean route, and
 
 ## Project layout
 
+TypeScript (strict). Layers import only downward: `app → features → shared/server → shared`.
+
 ```
-app/
-  layout.js                 fonts, global CSS, root metadata
-  (site)/                   public pages + site header/footer
-  (site)/opportunities/[id] detail page, metadata, JSON-LD, dynamic OG image
-  (admin)/                  noindex admin shell (vanilla admin app in public/legacy)
-  api/[...slug]/route.js    adapter around the single Node API handler
-  sitemap.js robots.js      generated SEO endpoints
-  opengraph-image.js        default 1200×630 OG image
-  styles/                   tokens → base → layout → components → pages → motion → responsive
-components/                 Header, Footer, OpportunityCard, OppList, forms, icons…
-lib/
-  schema.js                 content model (validation, admin forms, public rendering)
-  db.js cache.js            Supabase REST / local file + cache purge
-  content.js                the ONE write path (admin, AI, approval queue)
-  api-handler.js            the API contract, unchanged
-  data.js                   public bundle read + fallback + cache
-  ai.js mcp.js auth.js …    MCP permissions, admin auth, YouTube, validation
-public/
-  assets/img/logo.jpg
-  legacy/admin-bundle.js    generated admin app (do not edit by hand)
-scripts/
-  build-admin-bundle.js     schema + icons + admin → public/legacy/admin-bundle.js
-  test-api.js               integration tests
-  api-server.js             standalone server used by the tests
+src/
+  app/        routes only (thin files); API at app/api/[...slug]/route.ts
+  features/   home · opportunities · community · courses · about · suggestions · youtube · admin
+  server/     api/ (router + routes) · db/ · content/ · auth/ · cache/ · ai/ · mcp/ · youtube/ · config/env.ts
+  shared/     schema/ · types/ · config/ · icons/ · lib/ · seo/ · ui/
+  styles/     tokens → base → layout → components/ → pages/ → motion → responsive
+  assets/fonts/
+public/assets/img/logo.jpg
+scripts/      test-api.ts · api-server.ts · mock-postgrest.ts · migrate-to-supabase.ts
 supabase/migrations/        schema, RLS and SQL functions
 docs/                       content model, MCP, Supabase, migration brief
 ```
+
+Commands: `bun run dev`, `build`, `typecheck`, `lint`, `format`, `test:api`, `check` (typecheck + lint + API tests).
 
 ## Content and admin
 
 - Edit everything (opportunities, courses, groups, activities, links, announcement,
   YouTube) in **`/admin`**.
-- Content shape and field labels: `lib/schema.js`; labels and links: `lib/site.js`.
-- Colors/type/spacing: `app/styles/tokens.css`.
-- Shared components: `components/` + `app/styles/components.css`.
-- New editable field: change `lib/schema.js` first, then render it and extend
-  `scripts/test-api.js` — validation, the admin form and MCP tools follow automatically.
+- Content shape and field labels: `src/shared/schema/`; labels and links: `src/shared/config/`.
+- Colors/type/spacing: `src/styles/tokens.css`.
+- Shared components: `components/` + `src/styles/components.css`.
+- New editable field: change `src/shared/schema/` first, then render it and extend
+  `scripts/test-api.ts` — validation, the admin form and MCP tools follow automatically.
 - AI access through MCP (permissions, approval queue, audit log): `docs/MCP.md`.
 
 ## Caching and SEO
@@ -105,7 +94,7 @@ docs/                       content model, MCP, Supabase, migration brief
 
 Vercel detects Next.js automatically (Bun lockfile is committed). Add the env vars above,
 run `supabase/migrations/*.sql`, and deploy. `vercel.json` only keeps the daily
-`/api/health` cron; redirects, rewrites and security headers live in `next.config.mjs`.
+`/api/health` cron; redirects, rewrites and security headers live in `next.config.ts`.
 
 Production: https://khawarizmhub.vercel.app
 

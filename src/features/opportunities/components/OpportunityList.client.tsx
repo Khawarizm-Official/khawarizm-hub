@@ -1,0 +1,106 @@
+'use client';
+
+import { useMemo } from 'react';
+import { labelsOf, taxonomy } from '@/shared/schema';
+import type { Opportunity } from '@/shared/types/domain';
+import { Icon } from '@/shared/ui/Icon';
+import { ALL, filterOpportunities, type OpportunityFilters } from '../lib/filter-opportunities';
+import { useQueryFilters } from '../lib/use-query-filters';
+import { OpportunityCard } from './OpportunityCard';
+
+type FilterKey = Exclude<keyof OpportunityFilters, 'q'>;
+
+const FILTER_GROUPS: { key: FilterKey; label: string; options: Record<string, string> }[] = [
+  { key: 'type', label: 'النوع', options: labelsOf(taxonomy.types) },
+  { key: 'status', label: 'الحالة', options: taxonomy.statuses },
+  { key: 'country', label: 'الدولة', options: taxonomy.countries },
+];
+
+interface OpportunityListProps {
+  opportunities?: Opportunity[];
+  /** Maximum number of cards (0 = all). */
+  limit?: number;
+  /** Show the search box and filter chips. */
+  filters?: boolean;
+}
+
+/** Grid of opportunity cards, optionally with search and filters. */
+export function OpportunityList({
+  opportunities = [],
+  limit = 0,
+  filters = false,
+}: OpportunityListProps) {
+  const { filters: state, setFilters, resetFilters } = useQueryFilters();
+  const list = useMemo(
+    () => filterOpportunities(opportunities, state, limit),
+    [opportunities, state, limit],
+  );
+
+  return (
+    <>
+      {filters ? (
+        <>
+          <div className="filters__search">
+            <label className="search sketch">
+              <span className="visually-hidden">بحث</span>
+              <Icon name="search" size={22} />
+              <input
+                type="search"
+                placeholder="ابحث عن منحة أو مسابقة..."
+                value={state.q}
+                onChange={(event) => setFilters((s) => ({ ...s, q: event.target.value.trim() }))}
+              />
+            </label>
+          </div>
+          <div className="filters">
+            {FILTER_GROUPS.map((group) => {
+              const choices: [string, string][] = [[ALL, 'الكل'], ...Object.entries(group.options)];
+              return (
+                <div className="filters__row" key={group.key}>
+                  <span className="filters__label">{group.label}</span>
+                  <div className="choice">
+                    {choices.map(([value, text]) => {
+                      const id = `f-${group.key}-${value}`;
+                      return (
+                        <span key={value} style={{ display: 'contents' }}>
+                          <input
+                            type="radio"
+                            name={group.key}
+                            id={id}
+                            value={value}
+                            checked={state[group.key] === value}
+                            onChange={() => setFilters((s) => ({ ...s, [group.key]: value }))}
+                          />
+                          <label className="chip" htmlFor={id}>
+                            {text}
+                          </label>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+
+      <div className="grid grid--3" aria-live="polite">
+        {list.map((opportunity) => (
+          <OpportunityCard key={opportunity.id} opportunity={opportunity} />
+        ))}
+      </div>
+
+      {list.length === 0 ? (
+        <div className="empty card sketch">
+          <Icon name="search" size={54} stroke={1.8} />
+          <h3 className="t-h3">مفيش فرص بالشكل ده دلوقتي</h3>
+          <p className="muted">جرّب تغيّر الفلتر، أو ارجع لكل الفرص.</p>
+          <button type="button" className="btn sketch mt-2" onClick={resetFilters}>
+            كل الفرص
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}

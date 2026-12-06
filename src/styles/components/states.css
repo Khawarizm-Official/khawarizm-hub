@@ -1,0 +1,18 @@
+/* ===== States: skeleton / empty / error ===== */
+.skeleton {
+  background: linear-gradient(100deg, #efe6cf 30%, #fbf6ea 50%, #efe6cf 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: 8px;
+}
+.empty {
+  max-width: 560px;
+  margin: 10px auto 0;
+  padding: 44px;
+  text-align: center;
+}
+.empty .t-h3 {
+  font-size: 28px;
+  line-height: 40px;
+  margin: 12px 0 8px;
+}

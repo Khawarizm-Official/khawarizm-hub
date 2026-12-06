@@ -1,0 +1,26 @@
+/* ===== Icon tile / number badge ===== */
+.icon-tile,
+.num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  --r: 50%;
+  --fill: var(--white);
+  width: 54px;
+  height: 54px;
+}
+.num {
+  width: 44px;
+  height: 44px;
+  --fill: var(--gold-soft);
+  font: 800 20px/1 var(--font-display);
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.steps > .card {
+  flex: 1;
+}

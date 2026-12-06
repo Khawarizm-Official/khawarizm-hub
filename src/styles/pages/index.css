@@ -1,0 +1,7 @@
+/* Page-specific layout only. Reusable pieces belong in components/. */
+@import './opportunities-list.css';
+@import './home.css';
+@import './community.css';
+@import './opportunity-detail.css';
+@import './not-found.css';
+@import './suggestion-sent.css';

@@ -1,0 +1,91 @@
+/* ===== Sketch surface: hand-drawn wobbly border + hard shadow. Any element can opt in with .sketch ===== */
+.sketch {
+  position: relative;
+  isolation: isolate;
+}
+.sketch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r, var(--radius));
+  background: var(--fill, var(--white));
+  box-shadow: var(--shadow-x) var(--shadow-y) 0 var(--ink);
+  filter: url(#hub-rough);
+}
+.sketch--round {
+  --r: 50%;
+}
+.fill-yellow {
+  --fill: var(--c-yellow);
+}
+.fill-blue {
+  --fill: var(--c-blue);
+}
+.fill-green {
+  --fill: var(--c-green);
+}
+.fill-pink {
+  --fill: var(--c-pink);
+}
+.fill-purple {
+  --fill: var(--c-purple);
+}
+.fill-gold {
+  --fill: var(--gold);
+}
+.fill-ink {
+  --fill: var(--ink);
+}
+.fill-white {
+  --fill: var(--white);
+}
+.bg-yellow {
+  background: var(--c-yellow);
+}
+.bg-blue {
+  background: var(--c-blue);
+}
+.bg-green {
+  background: var(--c-green);
+}
+.bg-pink {
+  background: var(--c-pink);
+}
+.bg-purple {
+  background: var(--c-purple);
+}
+.pad {
+  padding: 22px;
+}
+.pad-lg {
+  padding: 40px;
+}
+.pad-xl {
+  padding: 50px;
+}
+.lift {
+  transition: transform 0.2s var(--ease);
+}
+.lift:hover {
+  transform: translate(2px, -5px);
+}
+.hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(11, 31, 68, 0.1) 0 2px,
+    transparent 2px 9px
+  );
+}
+.placeholder {
+  border: 2px dashed var(--line-soft);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  padding: 3px 12px;
+  font: 400 var(--fs-small)/var(--lh-small) var(--font-body);
+}
+.hand-note {
+  font: 500 15px/24px var(--font-hand);
+  color: var(--blue);
+}

@@ -1,0 +1,156 @@
+/** Domain types for every entity the hub stores. `src/shared/schema` mirrors these shapes. */
+
+export type OpportunityType = 'grant' | 'competition' | 'course' | 'workshop';
+export type OpportunityStatus = 'open' | 'soon' | 'ended';
+export type Country = 'egypt' | 'arab' | 'europe' | 'online';
+export type Funding = 'free' | 'partial' | 'paid';
+export type CourseStatus = 'soon' | 'open';
+export type CourseLevel = 'beginner' | 'intermediate' | 'advanced';
+export type ActivityStatus = 'active' | 'soon' | 'done';
+export type SuggestionKind = 'idea' | 'problem' | 'opportunity';
+export type SuggestionStatus = 'new' | 'read' | 'done';
+export type AnnouncementTone = 'info' | 'success' | 'warning';
+export type YoutubeMode = 'latest' | 'pinned';
+
+/** Fields every stored item has once it was saved through the content service. */
+type ItemBase = {
+  id: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type Opportunity = ItemBase & {
+  type: OpportunityType;
+  status: OpportunityStatus;
+  country: Country;
+  funding: Funding;
+  title: string;
+  org: string;
+  /** `YYYY-MM-DD`, empty when open-ended (placeholder text such as `[آخر موعد]` is allowed). */
+  deadline: string;
+  summary: string;
+  eligibility: string[];
+  benefits: string[];
+  steps: string[];
+  applyUrl: string;
+  sourceVideoUrl: string;
+  featured: boolean;
+  published: boolean;
+};
+
+export type Course = ItemBase & {
+  title: string;
+  status: CourseStatus;
+  level: CourseLevel;
+  duration: string;
+  description: string;
+  url?: string;
+  order: number;
+  published: boolean;
+};
+
+export type Group = ItemBase & {
+  title: string;
+  description: string;
+  whatsappUrl: string;
+  telegramUrl: string;
+  members: string;
+  order: number;
+  published: boolean;
+};
+
+export type Activity = ItemBase & {
+  title: string;
+  status: ActivityStatus;
+  /** Free text; an ISO date is formatted for display. */
+  date: string;
+  url?: string;
+  published: boolean;
+};
+
+export type Suggestion = ItemBase & {
+  name: string;
+  kind: SuggestionKind;
+  text: string;
+  status: SuggestionStatus;
+};
+
+export type CollectionName = 'opportunities' | 'courses' | 'groups' | 'activities' | 'suggestions';
+
+export type CollectionItemMap = {
+  opportunities: Opportunity;
+  courses: Course;
+  groups: Group;
+  activities: Activity;
+  suggestions: Suggestion;
+};
+
+export type LinkKey =
+  | 'youtube'
+  | 'official'
+  | 'officialAbout'
+  | 'officialServices'
+  | 'whatsapp'
+  | 'telegram'
+  | 'facebook'
+  | 'linkedin'
+  | 'instagram'
+  | 'tiktok'
+  | 'x'
+  | 'email';
+
+export type LinkSettings = Record<LinkKey, string>;
+
+export type AnnouncementSettings = {
+  enabled: boolean;
+  text: string;
+  linkLabel: string;
+  linkUrl: string;
+  tone: AnnouncementTone;
+};
+
+export type YoutubeSettings = {
+  mode: YoutubeMode;
+  channel: string;
+  pinned: string;
+  hideShorts: boolean;
+};
+
+export type AiSettings = { enabled: boolean };
+
+export type SiteSettings = {
+  links: LinkSettings;
+  announcement: AnnouncementSettings;
+  youtube: YoutubeSettings;
+  ai: AiSettings;
+};
+
+export type SettingsGroupName = keyof SiteSettings;
+
+/** The video shown on the home page (latest upload or a pinned video). */
+export type YoutubeVideo = {
+  id: string;
+  title: string;
+  url: string;
+  thumbnail: string;
+  publishedAt: string | null;
+  channelTitle: string;
+  isShort: boolean | null;
+  mode: YoutubeMode;
+};
+
+/** What the public API (`GET /api/public`) returns, without `generatedAt`. */
+export type PublicApiBundle = {
+  settings: { links: Partial<LinkSettings>; announcement: AnnouncementSettings | null };
+  opportunities: Opportunity[];
+  courses: Course[];
+  groups: Group[];
+  activities: Activity[];
+};
+
+/** What the public pages read: the API bundle plus the YouTube settings and a "live" flag. */
+export type PublicSiteData = Omit<PublicApiBundle, 'settings'> & {
+  settings: PublicApiBundle['settings'] & { youtube: YoutubeSettings };
+  /** `false` when the database was unreachable and placeholder content is shown. */
+  live: boolean;
+};

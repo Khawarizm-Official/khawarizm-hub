@@ -1,0 +1,29 @@
+/* Page layout: opportunity detail. */
+.crumbs {
+  margin-bottom: 20px;
+}
+.crumbs a {
+  color: var(--ink-soft);
+}
+.detail__main section + section {
+  margin-top: 38px;
+}
+.detail__main h2 {
+  font: 700 28px/40px var(--font-ui);
+  margin-bottom: 12px;
+}
+.detail__aside {
+  flex: 0.5;
+}
+.facts {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.facts dt {
+  font: 600 var(--fs-body)/var(--lh-body) var(--font-ui);
+}
+.facts dd {
+  margin: 0;
+}

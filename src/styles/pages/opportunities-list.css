@@ -1,0 +1,22 @@
+/* Page layout: opportunities list. */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: 20px 40px;
+}
+.filters__row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.filters__label {
+  width: 64px;
+  font: 600 var(--fs-body)/var(--lh-body) var(--font-ui);
+}
+.filters__search {
+  display: flex;
+  gap: 18px;
+  margin-top: 32px;
+}

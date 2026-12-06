@@ -1,0 +1,6 @@
+.next
+node_modules
+public/legacy
+package-lock.json
+*.md
+supabase/migrations
