@@ -1,0 +1,54 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getPublicData } from '@/server/content/public-data';
+import { JsonLd } from '@/shared/ui/JsonLd';
+import { OpportunityAside } from '../components/OpportunityAside';
+import { OpportunityBody } from '../components/OpportunityBody';
+import { OpportunityCard } from '../components/OpportunityCard';
+import { OpportunityHeader } from '../components/OpportunityHeader';
+import { buildOpportunityBreadcrumb, buildOpportunityJsonLd } from '../lib/build-article-json-ld';
+import { findOpportunity } from '../lib/find-opportunity';
+
+const RELATED_COUNT = 3;
+
+/** /opportunities/[id]: the full details of one opportunity. */
+export async function OpportunityDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const data = await getPublicData();
+  const opportunity = findOpportunity(data, id);
+  if (!opportunity) notFound();
+  const related = data.opportunities
+    .filter((item) => item.id !== opportunity.id)
+    .slice(0, RELATED_COUNT);
+
+  return (
+    <main id="main">
+      <JsonLd data={buildOpportunityBreadcrumb(opportunity)} />
+      <JsonLd data={buildOpportunityJsonLd(opportunity)} />
+      <section className="container" style={{ paddingTop: 36, paddingBottom: 84 }} id="detail">
+        <nav className="crumbs t-small" aria-label="مسار الصفحة">
+          <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link> /{' '}
+          <span>{opportunity.title}</span>
+        </nav>
+        <OpportunityHeader opportunity={opportunity} />
+        <div className="split split--top">
+          <OpportunityBody opportunity={opportunity} />
+          <OpportunityAside opportunity={opportunity} />
+        </div>
+        {related.length ? (
+          <div className="mt-4">
+            <p className="t-eyebrow">كمان</p>
+            <h2 className="t-h3">
+              فرص <span className="mark">ممكن تعجبك</span>
+            </h2>
+            <div className="grid grid--3 mt-3" id="related">
+              {related.map((item) => (
+                <OpportunityCard key={item.id} opportunity={item} />
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+    </main>
+  );
+}

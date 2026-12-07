@@ -1,0 +1,22 @@
+import { getPublicData } from '@/server/content/public-data';
+import { OpportunityList } from '../components/OpportunityList.client';
+
+/** /opportunities: every published opportunity with search and filters. */
+export async function OpportunitiesPage() {
+  const data = await getPublicData();
+  return (
+    <main id="main">
+      <section className="container section" style={{ paddingTop: 52 }}>
+        <p className="t-eyebrow">الفرص</p>
+        <h1 className="t-h3">
+          كل <span className="mark">الفرص</span> المتاحة
+        </h1>
+        <p className="t-body-lg muted" style={{ maxWidth: 640 }}>
+          ابحث وفلتر، وافتح التفاصيل.
+        </p>
+        <h2 className="visually-hidden">قائمة الفرص</h2>
+        <OpportunityList opportunities={data.opportunities} filters />
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,30 @@
+/* ===== Card ===== */
+.card {
+  padding: 22px;
+}
+.card__title {
+  margin-block: 12px;
+}
+.opp-card__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.opp-card__tags {
+  margin-top: 12px;
+  --cluster: 8px;
+}
+.opp-card__link {
+  color: var(--ink);
+  text-decoration: none;
+}
+.opp-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.more {
+  display: inline-block;
+  margin-top: 12px;
+  font: 600 var(--fs-btn)/var(--lh-btn) var(--font-ui);
+}

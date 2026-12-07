@@ -1,0 +1,66 @@
+/* JSON-RPC / MCP protocol pieces that do not depend on the content model. */
+
+export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+
+export const SERVER_INSTRUCTIONS = [
+  'You manage content for Khawarizm Hub (مجتمع خوارزم), an Arabic community site that lists free scholarships, competitions, courses and workshops.',
+  'Call get_schema first. Before creating an opportunity, search with list_opportunities (q) to avoid duplicates.',
+  'Never invent facts: leave a field empty when the source does not state it. Always fill the official apply link (applyUrl) from the original announcement.',
+  'Write Arabic copy (clear, friendly). Dates are YYYY-MM-DD. Publishing may be restricted: unpublished items are drafts that the owner reviews, and some changes wait in an approval queue.',
+];
+
+export type RpcId = string | number | null | undefined;
+
+export interface RpcMessage {
+  jsonrpc?: unknown;
+  id?: RpcId;
+  method?: unknown;
+  params?: unknown;
+}
+
+export const rpcOk = (id: RpcId, result: unknown) => ({ jsonrpc: '2.0', id, result });
+
+export const rpcError = (id: RpcId, code: number, message: string) => ({
+  jsonrpc: '2.0',
+  id: id == null ? null : id,
+  error: { code, message },
+});
+
+export const JSON_RPC_PARSE_ERROR = -32700;
+export const JSON_RPC_INVALID_REQUEST = -32600;
+export const JSON_RPC_METHOD_NOT_FOUND = -32601;
+export const JSON_RPC_INVALID_PARAMS = -32602;
+export const JSON_RPC_INTERNAL_ERROR = -32603;
+/** Implementation-defined server errors used for HTTP-level failures. */
+export const MCP_SERVER_ERROR = -32000;
+export const MCP_UNAUTHORIZED = -32001;
+
+export interface JsonSchema {
+  type: string;
+  properties?: Record<string, unknown>;
+  required?: string[];
+  additionalProperties?: boolean;
+  [key: string]: unknown;
+}
+
+/** Hints that let an AI client decide when to ask the human for confirmation. */
+export interface McpToolAnnotations {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
+
+export interface McpTool {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: JsonSchema;
+  annotations?: McpToolAnnotations;
+}
+
+export const objectSchema = (
+  properties: Record<string, unknown>,
+  required: string[] = [],
+): JsonSchema => ({ type: 'object', properties, required, additionalProperties: false });

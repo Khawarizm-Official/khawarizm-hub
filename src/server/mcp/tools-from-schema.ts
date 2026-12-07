@@ -1,0 +1,282 @@
+import { AI_SETTINGS_GROUPS } from '@/server/ai';
+import type { CollectionPermissions, TokenPermissions } from '@/server/ai';
+import { collectionNames, collections, taxonomy, type FieldDefinition } from '@/shared/schema';
+import type { CollectionName } from '@/shared/types/domain';
+import { SERVER_INSTRUCTIONS, objectSchema, type McpTool } from './protocol';
+
+/* MCP tools are GENERATED from the schema and FILTERED by the token's permissions. */
+
+const SINGULAR: Record<CollectionName, string> = {
+  opportunities: 'opportunity',
+  courses: 'course',
+  groups: 'group',
+  activities: 'activity',
+  suggestions: 'suggestion',
+};
+
+export type CollectionAction = 'list' | 'get' | 'create' | 'update' | 'delete';
+
+/** Tool name -> what it does and on which collection. */
+export const COLLECTION_TOOLS: Record<string, [CollectionAction, CollectionName]> = {};
+for (const name of collectionNames) {
+  const singular = SINGULAR[name];
+  COLLECTION_TOOLS['list_' + name] = ['list', name];
+  COLLECTION_TOOLS['get_' + singular] = ['get', name];
+  COLLECTION_TOOLS['create_' + singular] = ['create', name];
+  COLLECTION_TOOLS['update_' + singular] = ['update', name];
+  COLLECTION_TOOLS['delete_' + singular] = ['delete', name];
+}
+
+const DEFAULT_TEXT_MAX = 200;
+const DEFAULT_LINE_MAX = 240;
+const DEFAULT_LINES_MAX_ITEMS = 12;
+const DEFAULT_NUMBER_MAX = 9999;
+const LIST_MAX_LIMIT = 50;
+
+/** JSON-schema property of one field. */
+function fieldProperty(field: FieldDefinition) {
+  const description = field.label + (field.hint ? ' - ' + field.hint : '');
+  const options = field.options || {};
+  switch (field.type) {
+    case 'bool':
+      return { type: 'boolean', description };
+    case 'number':
+      return {
+        type: 'integer',
+        minimum: field.min || 0,
+        maximum: field.max || DEFAULT_NUMBER_MAX,
+        description,
+      };
+    case 'select':
+      return {
+        type: 'string',
+        enum: Object.keys(options),
+        description:
+          description +
+          ' (' +
+          Object.keys(options)
+            .map((key) => key + '=' + options[key])
+            .join(', ') +
+          ')',
+      };
+    case 'lines':
+      return {
+        type: 'array',
+        items: { type: 'string', maxLength: field.max || DEFAULT_LINE_MAX },
+        maxItems: field.maxItems || DEFAULT_LINES_MAX_ITEMS,
+        description,
+      };
+    case 'date':
+      return { type: 'string', description: description + ' (YYYY-MM-DD or empty)' };
+    case 'url':
+      return { type: 'string', description: description + ' (https:// URL or empty)' };
+    default:
+      return { type: 'string', maxLength: field.max || DEFAULT_TEXT_MAX, description };
+  }
+}
+
+/** The fields this token may write: not read-only, not denied, and "published" only if allowed. */
+function writableProperties(collection: CollectionName, permissions: CollectionPermissions) {
+  const properties: Record<string, unknown> = {};
+  for (const field of collections[collection].fields) {
+    if (field.readonly || permissions.denyFields.includes(field.key)) continue;
+    if (field.key === 'published' && permissions.publish === 'deny') continue;
+    properties[field.key] = fieldProperty(field);
+  }
+  return properties;
+}
+
+const approvalNote = (mode: string) =>
+  mode === 'approval' ? ' Goes to the owner approval queue before it takes effect.' : '';
+
+function publishNote(mode: string): string {
+  if (mode === 'allow') return ' You may set published=true.';
+  if (mode === 'approval') return ' Publishing needs owner approval.';
+  return ' Items are saved as drafts (publishing is not allowed).';
+}
+
+function collectionTools(name: CollectionName, permissions: CollectionPermissions): McpTool[] {
+  const definition = collections[name];
+  const singular = SINGULAR[name];
+  const hasPublished = definition.fields.some((field) => field.key === 'published');
+  const publishInfo = hasPublished ? publishNote(permissions.publish) : '';
+  const tools: McpTool[] = [];
+  if (permissions.read !== 'none') {
+    tools.push({
+      name: 'list_' + name,
+      description: `List ${definition.label} (you can read: ${permissions.read}). Use q to search.`,
+      inputSchema: objectSchema({
+        q: { type: 'string' },
+        limit: { type: 'integer', minimum: 1, maximum: LIST_MAX_LIMIT },
+        offset: { type: 'integer', minimum: 0 },
+      }),
+    });
+    tools.push({
+      name: 'get_' + singular,
+      description: `Get one ${singular} by id.`,
+      inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
+    });
+  }
+  if (permissions.create !== 'deny' && !definition.noCreate) {
+    const required = definition.fields
+      .filter((f) => f.required && !f.readonly && !permissions.denyFields.includes(f.key))
+      .map((f) => f.key);
+    tools.push({
+      name: 'create_' + singular,
+      description: `Create a ${singular}.${approvalNote(permissions.create)}${publishInfo}`,
+      inputSchema: objectSchema(writableProperties(name, permissions), required),
+    });
+  }
+  if (permissions.update !== 'deny') {
+    tools.push({
+      name: 'update_' + singular,
+      description: `Update fields of a ${singular} (send only what changes).${approvalNote(permissions.update)}${publishInfo}`,
+      inputSchema: objectSchema(
+        { id: { type: 'string' }, ...writableProperties(name, permissions) },
+        ['id'],
+      ),
+    });
+  }
+  if (permissions.delete !== 'deny') {
+    tools.push({
+      name: 'delete_' + singular,
+      description: `Delete a ${singular} permanently.${approvalNote(permissions.delete)}`,
+      inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
+    });
+  }
+  return tools;
+}
+
+function settingsTools(permissions: TokenPermissions): McpTool[] {
+  const readable = AI_SETTINGS_GROUPS.filter((group) => permissions.settings[group] !== 'none');
+  const writable = AI_SETTINGS_GROUPS.filter(
+    (group) =>
+      permissions.settings[group] === 'write' || permissions.settings[group] === 'approval',
+  );
+  const tools: McpTool[] = [];
+  if (readable.length) {
+    tools.push({
+      name: 'get_settings',
+      description: 'Read site settings groups: ' + readable.join(', ') + '.',
+      inputSchema: objectSchema({ group: { type: 'string', enum: readable } }),
+    });
+  }
+  if (writable.length) {
+    tools.push({
+      name: 'update_settings',
+      description: `Update a settings group (${writable.join(', ')}). Some groups need approval.`,
+      inputSchema: objectSchema(
+        {
+          group: { type: 'string', enum: writable },
+          values: {
+            type: 'object',
+            description: 'Partial values; keys per group, see get_schema.',
+          },
+        },
+        ['group', 'values'],
+      ),
+    });
+  }
+  return tools;
+}
+
+const READ_ONLY_TOOLS = new Set(['get_schema', 'get_my_permissions', 'get_settings']);
+
+/** Adds the MCP hints: reads are read-only, deletes are destructive, updates are idempotent. */
+function withAnnotations(tool: McpTool): McpTool {
+  const { name } = tool;
+  const readOnly =
+    READ_ONLY_TOOLS.has(name) ||
+    name.startsWith('list_') ||
+    name.startsWith('get_') ||
+    name === 'preview_youtube';
+  const title = name.replace(/_/g, ' ');
+  return {
+    ...tool,
+    title,
+    annotations: {
+      title,
+      readOnlyHint: readOnly,
+      destructiveHint: readOnly ? false : name.startsWith('delete_'),
+      idempotentHint: readOnly || name.startsWith('update_') || name.startsWith('delete_'),
+      openWorldHint: name === 'preview_youtube',
+    },
+  };
+}
+
+/** Every tool this token may see (with MCP hints). Each call re-checks permissions on the server as well. */
+export function buildTools(permissions: TokenPermissions): McpTool[] {
+  return buildToolList(permissions).map(withAnnotations);
+}
+
+function buildToolList(permissions: TokenPermissions): McpTool[] {
+  const tools: McpTool[] = [
+    {
+      name: 'get_schema',
+      description:
+        'Fields, allowed values and limits for the content you may write, plus the content rules. Call this first.',
+      inputSchema: objectSchema({}),
+    },
+    {
+      name: 'get_my_permissions',
+      description: 'What this token may do (per content type) and the remaining daily write quota.',
+      inputSchema: objectSchema({}),
+    },
+  ];
+  for (const name of collectionNames) {
+    tools.push(...collectionTools(name, permissions.collections[name]));
+  }
+  tools.push(...settingsTools(permissions));
+  if (permissions.youtubePreview) {
+    tools.push({
+      name: 'preview_youtube',
+      description:
+        'Preview which YouTube video the home card would show for a configuration (does not save).',
+      inputSchema: objectSchema({
+        mode: { type: 'string', enum: ['latest', 'pinned'] },
+        channel: { type: 'string' },
+        pinned: { type: 'string' },
+        hideShorts: { type: 'boolean' },
+      }),
+    });
+  }
+  return tools;
+}
+
+/** The `get_schema` answer, limited to what the token may read or write. */
+export function describeSchema(permissions: TokenPermissions) {
+  const described: Record<string, unknown> = {};
+  for (const name of collectionNames) {
+    const access = permissions.collections[name];
+    if (access.read === 'none' && access.create === 'deny' && access.update === 'deny') continue;
+    described[name] = {
+      label: collections[name].label,
+      fields: collections[name].fields
+        .filter(
+          (field) =>
+            !access.denyFields.includes(field.key) &&
+            !(field.key === 'published' && access.publish === 'deny'),
+        )
+        .map((field) => ({
+          key: field.key,
+          label: field.label,
+          type: field.type,
+          required: !!field.required,
+          readonly: !!field.readonly,
+          options: field.options || undefined,
+          max: field.max,
+          hint: field.hint,
+        })),
+    };
+  }
+  return {
+    collections: described,
+    taxonomy: {
+      types: Object.fromEntries(Object.entries(taxonomy.types).map(([k, v]) => [k, v.label])),
+      statuses: taxonomy.statuses,
+      countries: taxonomy.countries,
+      funding: taxonomy.funding,
+    },
+    rules: SERVER_INSTRUCTIONS,
+  };
+}

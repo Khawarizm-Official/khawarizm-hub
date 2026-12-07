@@ -1,0 +1,42 @@
+/* ===== YouTube card ===== */
+.video-card__btn {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.video-card__btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.video-card__play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s;
+}
+.video-card__btn:hover .video-card__play {
+  transform: scale(1.08);
+}
+.video-card__thumb iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.video-card__title {
+  margin: 0 0 8px;
+}
+.bg-white {
+  background: var(--white);
+}
+.btn svg {
+  vertical-align: middle;
+}

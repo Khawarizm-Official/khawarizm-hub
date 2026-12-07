@@ -1,0 +1,60 @@
+/* Design tokens. The ONLY place colors, type, spacing and motion values are defined. */
+:root {
+  /* color */
+  --ink: #0b1f44;
+  --ink-soft: #4a5878;
+  --paper: #fbf6ea;
+  --dot: #e3d9bf;
+  --white: #fff;
+  --gold: #f0b323;
+  --gold-soft: #ffe08a;
+  --blue: #1971c2;
+  --line-soft: #8299b5;
+  --c-yellow: #fff3bf;
+  --c-blue: #d0ebff;
+  --c-green: #d3f9d8;
+  --c-pink: #ffe3e3;
+  --c-purple: #e5dbff;
+  --night: #0b1f44;
+  --night-line: #3c5a8c;
+  --night-text: #dce5ee;
+  /* fonts */
+  --font-display: 'Cairo', sans-serif;
+  --font-ui: 'Readex Pro', sans-serif;
+  --font-body: 'Almarai', sans-serif;
+  --font-hand: 'Playpen Sans Arabic', 'Cairo', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  /* type scale (from the Figma type styles). Mobile values are swapped in responsive.css */
+  --fs-h2: 56px;
+  --lh-h2: 72px; /* Heading/H2  Cairo ExtraBold   (hero + page titles) */
+  --fs-h3: 40px;
+  --lh-h3: 56px; /* Heading/H3  Cairo ExtraBold   (section titles)     */
+  --fs-h4: 24px;
+  --lh-h4: 36px; /* Heading/H4  Readex Pro Bold   (card titles)        */
+  --fs-eyebrow: 16px;
+  --lh-eyebrow: 28px; /* Readex Pro Medium */
+  --fs-label: 13px;
+  --lh-label: 20px; /* Readex Pro SemiBold */
+  --fs-body-lg: 20px;
+  --lh-body-lg: 36px; /* Almarai Regular */
+  --fs-body: 16px;
+  --lh-body: 30px;
+  --fs-small: 14px;
+  --lh-small: 26px;
+  --fs-btn: 15px;
+  --lh-btn: 24px; /* Readex Pro SemiBold */
+  --fs-code: 13px;
+  --lh-code: 20px; /* IBM Plex Mono Medium */
+  /* sketch surface */
+  --bw: 2.5px;
+  --shadow-x: -5px;
+  --shadow-y: 5px;
+  --radius: 18px 14px 20px 12px/14px 20px 12px 18px;
+  --radius-pill: 255px 15px 225px 15px/15px 225px 15px 255px;
+  /* layout + motion */
+  --container: 1160px;
+  --gutter: 24px;
+  --section-y: 72px;
+  --gap: 28px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

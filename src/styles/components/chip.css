@@ -1,0 +1,44 @@
+/* ===== Chip / choice chip ===== */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 var(--fs-label)/var(--lh-label) var(--font-ui);
+  padding: 3px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--ink);
+}
+.chip--sm {
+  font-size: 12px;
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.choice .chip {
+  cursor: pointer;
+  font-size: var(--fs-small);
+  padding: 4px 16px;
+  transition: transform 0.15s;
+}
+.choice .chip:hover {
+  transform: translateY(-2px);
+}
+.choice input:checked + .chip {
+  background: var(--ink);
+  color: var(--gold);
+}
+.choice input:focus-visible + .chip {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}

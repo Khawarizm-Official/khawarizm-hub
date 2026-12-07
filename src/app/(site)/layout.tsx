@@ -1,0 +1,25 @@
+import { getPublicData } from '@/server/content/public-data';
+import { buildSiteJsonLd } from '@/shared/seo/json-ld';
+import { JsonLd } from '@/shared/ui/JsonLd';
+import { Announcement } from '@/shared/ui/layout/Announcement';
+import { Footer } from '@/shared/ui/layout/Footer';
+import { Header } from '@/shared/ui/layout/Header.client';
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const data = await getPublicData();
+  const links = data.settings.links;
+  return (
+    <>
+      {buildSiteJsonLd(links).map((entry, index) => (
+        <JsonLd key={index} data={entry} />
+      ))}
+      <a className="skip-link" href="#main">
+        تخطي للمحتوى
+      </a>
+      <Announcement announcement={data.settings.announcement} />
+      <Header links={links} />
+      {children}
+      <Footer links={links} />
+    </>
+  );
+}

@@ -1,0 +1,285 @@
+import os from 'node:os';
+import path from 'node:path';
+import type { AiToken, AuditEntry, Proposal } from '@/server/ai/types';
+import { env } from '@/server/config/env';
+import type { CollectionName } from '@/shared/types/domain';
+import { createFileDriver } from './file-driver';
+import { createSupabaseDriver } from './supabase-driver';
+import type {
+  DbDriver,
+  RawPublicBundle,
+  Row,
+  SelectOptions,
+  SettingsPatch,
+  StoredItem,
+} from './types';
+
+/* Data layer. Production: Supabase Postgres through its REST API with the service-role key.
+   Without SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY: a JSON file (local dev, tests) or EPHEMERAL
+   /tmp on Vercel (data is lost, the admin shows a red warning).
+   The rest of the app only calls the high-level functions below. One row per item. */
+
+const PAGE_SIZE = 1000;
+const DEFAULT_PROPOSAL_LIMIT = 300;
+const DEFAULT_AUDIT_LIMIT = 500;
+const AUDIT_KEEP_ROWS = 500;
+const AUDIT_TRIM_PROBABILITY = 0.04;
+const SETTINGS_KEY = 'main';
+
+const remote = !!(env.supabaseUrl && env.supabaseKey);
+const dataFile =
+  env.dataFile ||
+  (env.isVercel
+    ? path.join(os.tmpdir(), 'hub-db.json')
+    : path.join(process.cwd(), '.data', 'db.json'));
+const mode: 'supabase' | 'ephemeral' | 'local-file' = remote
+  ? 'supabase'
+  : env.isVercel
+    ? 'ephemeral'
+    : 'local-file';
+
+const driver: DbDriver = remote
+  ? createSupabaseDriver(env.supabaseUrl, env.supabaseKey)
+  : createFileDriver(dataFile);
+
+const iso = () => new Date().toISOString();
+
+async function selectAllPages(table: string, options: SelectOptions): Promise<Row[]> {
+  const all: Row[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await driver.select(table, { ...options, limit: PAGE_SIZE, offset });
+    all.push(...page);
+    if (page.length < PAGE_SIZE) return all;
+  }
+}
+
+function toItemRow(collection: string, item: StoredItem): Row {
+  return {
+    collection,
+    id: item.id,
+    published: !!item.published,
+    sort_order: parseInt(String(item.order), 10) || 0,
+    created_at: item.createdAt || iso(),
+    updated_at: item.updatedAt || iso(),
+    data: item,
+  };
+}
+
+const dataOf = <T>(row: Row): T => row.data as T;
+
+/* ---- content items (opportunities, courses, groups, activities, suggestions) ---- */
+
+async function list(collection: CollectionName): Promise<StoredItem[]> {
+  const rows = await selectAllPages('hub_items', { eq: { collection }, order: 'id.asc' });
+  return rows.map((row) => dataOf<StoredItem>(row));
+}
+
+async function get(collection: CollectionName, id: string): Promise<StoredItem | null> {
+  const rows = await driver.select('hub_items', { eq: { collection, id }, limit: 1 });
+  return rows[0] ? dataOf<StoredItem>(rows[0]) : null;
+}
+
+async function put(collection: CollectionName, item: StoredItem): Promise<StoredItem> {
+  await driver.upsert('hub_items', toItemRow(collection, item), 'collection,id');
+  return item;
+}
+
+async function del(collection: CollectionName, id: string): Promise<boolean> {
+  const removed = await driver.delete('hub_items', { eq: { collection, id } });
+  return removed.length > 0;
+}
+
+/** Keeps only the `keep` most recently created items of a collection (spam cap). */
+async function trim(collection: CollectionName, keep: number): Promise<void> {
+  const items = (await list(collection)).sort((a, b) =>
+    String(b.createdAt).localeCompare(String(a.createdAt)),
+  );
+  for (const item of items.slice(keep)) await del(collection, item.id);
+}
+
+/* ---- site settings: one row ---- */
+
+async function getSettings(): Promise<SettingsPatch> {
+  const rows = await driver.select('hub_settings', { eq: { key: SETTINGS_KEY }, limit: 1 });
+  return rows[0] ? (rows[0].value as SettingsPatch) : {};
+}
+
+async function setSettings<T extends SettingsPatch>(value: T): Promise<T> {
+  await driver.upsert('hub_settings', { key: SETTINGS_KEY, value, updated_at: iso() }, 'key');
+  return value;
+}
+
+/* ---- AI / MCP ---- */
+
+const tokens = {
+  async list(): Promise<AiToken[]> {
+    const rows = await selectAllPages('hub_ai_tokens', { order: 'id.asc' });
+    return rows.map((row) => dataOf<AiToken>(row));
+  },
+  async get(id: string): Promise<AiToken | null> {
+    const rows = await driver.select('hub_ai_tokens', { eq: { id }, limit: 1 });
+    return rows[0] ? dataOf<AiToken>(rows[0]) : null;
+  },
+  async byHash(hash: string): Promise<AiToken | null> {
+    const rows = await driver.select('hub_ai_tokens', { eq: { hash }, limit: 1 });
+    return rows[0] ? dataOf<AiToken>(rows[0]) : null;
+  },
+  async put(token: AiToken): Promise<AiToken> {
+    await driver.upsert(
+      'hub_ai_tokens',
+      { id: token.id, hash: token.hash, created_at: token.createdAt || iso(), data: token },
+      'id',
+    );
+    return token;
+  },
+  async remove(id: string): Promise<boolean> {
+    return (await driver.delete('hub_ai_tokens', { eq: { id } })).length > 0;
+  },
+};
+
+const proposals = {
+  async list(limit?: number): Promise<Proposal[]> {
+    const rows = await driver.select('hub_ai_proposals', {
+      order: 'created_at.desc',
+      limit: limit || DEFAULT_PROPOSAL_LIMIT,
+    });
+    return rows.map((row) => dataOf<Proposal>(row));
+  },
+  async get(id: string): Promise<Proposal | null> {
+    const rows = await driver.select('hub_ai_proposals', { eq: { id }, limit: 1 });
+    return rows[0] ? dataOf<Proposal>(rows[0]) : null;
+  },
+  async put(proposal: Proposal): Promise<Proposal> {
+    await driver.upsert(
+      'hub_ai_proposals',
+      {
+        id: proposal.id,
+        status: proposal.status,
+        created_at: proposal.createdAt || iso(),
+        data: proposal,
+      },
+      'id',
+    );
+    return proposal;
+  },
+  async pending(): Promise<number> {
+    return (await driver.select('hub_ai_proposals', { columns: 'id', eq: { status: 'pending' } }))
+      .length;
+  },
+};
+
+const audit = {
+  async add(entry: AuditEntry): Promise<void> {
+    await driver.insert('hub_ai_audit', { t: entry.t || iso(), data: entry });
+    if (Math.random() < AUDIT_TRIM_PROBABILITY) {
+      const [oldest] = await driver.select('hub_ai_audit', {
+        order: 'id.desc',
+        limit: 1,
+        offset: AUDIT_KEEP_ROWS,
+      });
+      if (oldest) await driver.delete('hub_ai_audit', { lt: { id: oldest.id as number } });
+    }
+  },
+  async list(limit?: number): Promise<AuditEntry[]> {
+    const rows = await driver.select('hub_ai_audit', {
+      order: 'id.desc',
+      limit: limit || DEFAULT_AUDIT_LIMIT,
+    });
+    return rows.map((row) => dataOf<AuditEntry>(row));
+  },
+};
+
+/* ---- rate limiting: atomic SQL function on Supabase; in-memory (per instance) otherwise ---- */
+
+const memoryHits = new Map<string, number[]>();
+
+function memoryRateLimit(key: string, max: number, seconds: number): boolean {
+  const now = Date.now();
+  const hits = (memoryHits.get(key) || []).filter((time) => now - time < seconds * 1000);
+  hits.push(now);
+  memoryHits.set(key, hits);
+  return hits.length <= max;
+}
+
+/** Counts one hit for `key`; `false` means the limit of `max` hits per `seconds` is exceeded. */
+async function rateLimit(key: string, max: number, seconds: number): Promise<boolean> {
+  if (remote) {
+    try {
+      return !!(await driver.rpc('hub_rate_limit', { p_key: key, p_max: max, p_sec: seconds }));
+    } catch {
+      // Fall back to the in-memory counter when the SQL function is unreachable.
+    }
+  }
+  return memoryRateLimit(key, max, seconds);
+}
+
+/* ---- everything the public site needs, ONE round trip on Supabase ---- */
+
+async function publicBundle(): Promise<RawPublicBundle> {
+  if (remote)
+    return ((await driver.rpc('hub_public_bundle')) as RawPublicBundle | null) || emptyBundle();
+  const published = async (collection: CollectionName) =>
+    (await list(collection)).filter((item) => item.published);
+  const [settings, opportunities, courses, groups, activities] = await Promise.all([
+    getSettings(),
+    published('opportunities'),
+    published('courses'),
+    published('groups'),
+    published('activities'),
+  ]);
+  return { settings, opportunities, courses, groups, activities };
+}
+
+function emptyBundle(): RawPublicBundle {
+  return { settings: {}, opportunities: [], courses: [], groups: [], activities: [] };
+}
+
+/* ---- dashboard counts: ONE light query (no item bodies) instead of 5 full table scans ---- */
+
+export interface CollectionCounts {
+  total: number;
+  published: number;
+  /** Items whose status is `new` (the suggestions inbox). */
+  fresh: number;
+}
+
+async function collectionCounts(): Promise<Record<string, CollectionCounts>> {
+  const rows = await selectAllPages('hub_items', {
+    columns: 'collection,published,status:data->>status',
+    order: 'id.asc',
+  });
+  const counts: Record<string, CollectionCounts> = {};
+  for (const row of rows) {
+    const bucket = (counts[String(row.collection)] ||= { total: 0, published: 0, fresh: 0 });
+    // Supabase returns the aliased `status`; the JSON file returns the whole row.
+    const status = row.status ?? (row.data as { status?: unknown } | undefined)?.status;
+    bucket.total++;
+    if (row.published) bucket.published++;
+    if (status === 'new') bucket.fresh++;
+  }
+  return counts;
+}
+
+async function ping(): Promise<true> {
+  await driver.select('hub_settings', { eq: { key: SETTINGS_KEY }, limit: 1 });
+  return true;
+}
+
+export const db = {
+  mode,
+  remote,
+  list,
+  get,
+  put,
+  del,
+  trim,
+  getSettings,
+  setSettings,
+  tokens,
+  proposals,
+  audit,
+  rateLimit,
+  publicBundle,
+  collectionCounts,
+  ping,
+};

@@ -1,0 +1,33 @@
+/* ===== Announcement bar ===== */
+hub-announcement {
+  display: block;
+}
+.announce {
+  background: var(--ink);
+  color: var(--paper);
+}
+.announce--success {
+  background: var(--c-green);
+  color: var(--ink);
+}
+.announce--warning {
+  background: var(--gold);
+  color: var(--ink);
+}
+.announce__in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  justify-content: center;
+  padding-block: 8px;
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.announce__link {
+  color: var(--gold);
+}
+.announce--success .announce__link,
+.announce--warning .announce__link {
+  color: var(--ink);
+  text-decoration: underline;
+}

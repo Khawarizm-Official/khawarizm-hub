@@ -1,0 +1,7 @@
+/* Page layout: not found. */
+.big-404 {
+  font: 800 170px/190px var(--font-display);
+  position: relative;
+  display: inline-block;
+  padding-inline: 24px;
+}

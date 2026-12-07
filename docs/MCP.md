@@ -1,0 +1,57 @@
+# Hub MCP: letting an AI add and manage content, with permissions you control
+
+**Endpoint:** `POST https://khawarizmhub.vercel.app/api/mcp` (MCP Streamable HTTP, stateless, JSON responses; protocol versions 2025-06-18 / 2025-03-26 / 2024-11-05).
+**Auth:** `Authorization: Bearer hubmcp_...` (a token you create in **/admin → الذكاء الاصطناعي**). Tokens are shown once and stored only as a SHA-256 hash.
+**Kill switch:** /admin → الذكاء الاصطناعي → "تشغيل وصول الـ AI". Off by default. When off, every token is rejected (HTTP 503).
+
+## How control works (the permission matrix, per token)
+| Setting | Values | Meaning |
+|---|---|---|
+| Read (per content type) | none / published only / all | what the AI can see (it should read drafts too, to avoid duplicates) |
+| Create, Update, Delete, Publish (per content type) | deny / **approval** / allow | `approval` = the change waits in the review queue and nothing happens until you approve |
+| Denied fields (per content type) | any field | the AI can never set these (e.g. `applyUrl`, `featured`) |
+| Settings groups: links, announcement, youtube | none / read / approval / write | site settings access (the `ai` group is never reachable) |
+| YouTube preview | on / off | may preview which video the home card would show |
+| Limits | requests/minute, writes/day | rate limit and daily write quota (proposals count as writes) |
+| Expiry | date | token stops working after it |
+| Active | on / off | pause or revoke instantly (delete = revoke) |
+
+Ready-made presets in the UI: **drafts only** (recommended: the AI can add and edit but everything stays a draft), **everything needs my approval**, **read only**, **full control of opportunities**.
+
+Rules enforced by the server (not by the AI's good behavior):
+- `tools/list` only shows tools the token may use, and every `tools/call` re-checks permissions.
+- Publishing: with `publish = deny`, a create/update that asks for `published: true` is saved as a **draft** and the AI is told so. With `approval`, the item is saved as a draft and a *publish proposal* is queued.
+- Denied fields are rejected with a clear error. Unknown fields are ignored and reported.
+- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs.
+- Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
+
+## Tools (generated from `src/shared/schema/`)
+`get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube`.
+A new field or content type added to the schema appears in the tools automatically.
+
+## Review queue
+/admin → الذكاء الاصطناعي → قايمة المراجعة: every pending proposal shows what the AI wants (create / update / delete / settings), with the exact data. Approve applies it through the normal content layer; reject discards it. The nav badge shows how many are waiting.
+
+## Connect a client
+- Claude Code: `claude mcp add --transport http khawarizm-hub https://khawarizmhub.vercel.app/api/mcp --header "Authorization: Bearer <token>"`
+- Clients that read a JSON config (Claude Desktop, Cursor...) through `mcp-remote`: `{"mcpServers":{"khawarizm-hub":{"command":"npx","args":["-y","mcp-remote","https://khawarizmhub.vercel.app/api/mcp","--header","Authorization: Bearer <token>"]}}}` (check your client's docs for header syntax).
+- Clients that only accept a URL (no headers): set the env var `MCP_ALLOW_URL_TOKEN=1` and use `.../api/mcp?token=<token>`. **Less safe** (URLs end up in logs): use a narrow, expiring token. Off by default.
+- OAuth (needed by some hosted connectors) is not implemented.
+
+## Suggested workflow for "AI adds the opportunities"
+1. Create a token with the **drafts only** preset, limit 20 writes/day, expiry in ~1 month.
+2. The AI reads the announcement/video, calls `list_opportunities` (q) to avoid duplicates, then `create_opportunity` with an Arabic summary, eligibility/benefits/steps and the official `applyUrl`.
+3. You open the Opportunities list, review the drafts, and press نشر. When you trust it, switch the preset to *publish needs approval* and later to *publish allowed*.
+
+## Limits and honest notes
+- Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth.
+- Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
+- Tested here with a JSON-RPC integration suite (22 tests including approval flow, quotas, expiry, kill switch) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+
+
+## Production notes (Dec 2026)
+- Errors are always JSON-RPC (`-32700` bad JSON, `-32603` internal); a failing message in a batch does not fail the others.
+- Browser-based clients: set `MCP_ALLOWED_ORIGINS` (comma separated). Same-origin and server-to-server calls need nothing. A preflight from any other origin gets no CORS headers.
+- Wrong tokens are limited to 20 per minute per IP (429 + `Retry-After`).
+- Tools carry `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so clients can ask you before destructive calls.
+- OAuth is still NOT implemented. A client that cannot send an `Authorization: Bearer` header can use `MCP_ALLOW_URL_TOKEN=1` and `?token=`; treat that URL as a secret (it can end up in logs).

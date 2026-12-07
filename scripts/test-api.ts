@@ -1,0 +1,614 @@
+/* Integration test: starts scripts/api-server.ts on a free port with a temp store, then exercises auth, CRUD, public bundle, suggestions, settings, YouTube parsing.
+   Run: bun run test:api   (no network needed; live YouTube fetch is not covered) */
+import assert from 'node:assert';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createPostgrestMock } from './mock-postgrest';
+import { parseFeed, parseVideoId } from '@/server/youtube';
+
+// Test responses are asserted at runtime, so their shape is deliberately loose.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+const PORT = 3900 + Math.floor(Math.random() * 90),
+  BASE = 'http://localhost:' + PORT,
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
+const BACKEND = process.env.TEST_BACKEND === 'mock' ? 'mock' : 'file',
+  MOCKPORT = 3990 + Math.floor(Math.random() * 9),
+  SB =
+    BACKEND === 'mock'
+      ? { url: 'http://localhost:' + MOCKPORT, key: 'test-secret-key' }
+      : { url: '', key: '' };
+const mock = BACKEND === 'mock' ? createPostgrestMock(MOCKPORT, SB.key) : null;
+console.log(
+  '--- backend: ' +
+    (BACKEND === 'mock' ? 'Supabase code path against the PostgREST mock' : 'local JSON file'),
+);
+const env = Object.assign({}, process.env, {
+  PORT,
+  ADMIN_USERNAME: 'admin',
+  ADMIN_PASSWORD: 'pw-for-tests-123',
+  SESSION_SECRET: 'x'.repeat(32),
+  HUB_DATA_FILE: path.join(tmp, '.data', 'store.json'),
+  UPSTASH_REDIS_REST_URL: '',
+  UPSTASH_REDIS_REST_TOKEN: '',
+  SUPABASE_URL: SB.url,
+  SUPABASE_SERVICE_ROLE_KEY: SB.key,
+  SUPABASE_SECRET_KEY: '',
+  NEXT_PUBLIC_SUPABASE_URL: '',
+});
+fs.mkdirSync(path.join(tmp, '.data'));
+const root = path.join(__dirname, '..');
+const srv = spawn(
+  process.execPath,
+  ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+  {
+    cwd: root,
+    env: Object.assign(env, {}),
+  },
+);
+const stop = () => {
+  srv.kill();
+  if (mock) mock.close();
+};
+let cookie = '',
+  n = 0;
+const call = async (
+  m: string,
+  p: string,
+  body?: Json,
+  o: { cookie?: boolean; csrf?: boolean } = {},
+) => {
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (o.cookie !== false && cookie) h.Cookie = cookie;
+  if (o.csrf !== false && m !== 'GET') h['X-Hub-Admin'] = '1';
+  const r = await fetch(BASE + '/api' + p, {
+    method: m,
+    headers: h,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const sc = r.headers.get('set-cookie');
+  if (sc && /hub_admin=[^;]/.test(sc)) cookie = sc.split(';')[0];
+  return { s: r.status, j: await r.json().catch(() => ({})) };
+};
+const ok = (name: string, fn: () => Promise<unknown>) =>
+  fn().then(
+    () => {
+      n++;
+      console.log('ok  ', name);
+    },
+    (e: Error) => {
+      console.log('FAIL', name, '-', e.message);
+      process.exitCode = 1;
+    },
+  );
+(async () => {
+  for (let i = 0; i < 40; i++) {
+    try {
+      await fetch(BASE + '/');
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  await ok('public bundle starts empty', async () => {
+    const r = await call('GET', '/public');
+    assert.equal(r.s, 200);
+    assert.equal(r.j.opportunities.length, 0);
+  });
+  await ok('admin routes need a session', async () =>
+    assert.equal((await call('GET', '/admin/opportunities')).s, 401),
+  );
+  await ok('wrong password rejected', async () =>
+    assert.equal(
+      (await call('POST', '/auth/login', { username: 'admin', password: 'nope' })).s,
+      401,
+    ),
+  );
+  await ok('login sets cookie', async () => {
+    const r = await call('POST', '/auth/login', {
+      username: 'admin',
+      password: 'pw-for-tests-123',
+    });
+    assert.equal(r.s, 200);
+    assert.ok(cookie);
+  });
+  await ok('mutations need the CSRF header', async () =>
+    assert.equal(
+      (await call('POST', '/admin/opportunities', { title: 'x', type: 'grant' }, { csrf: false }))
+        .s,
+      403,
+    ),
+  );
+  let id: Json;
+  await ok('create opportunity (draft)', async () => {
+    const r = await call('POST', '/admin/opportunities', {
+      title: 'منحة اختبار',
+      type: 'grant',
+      deadline: '2020-01-01',
+      eligibility: 'شرط 1\nشرط 2',
+      applyUrl: 'https://example.com',
+    });
+    assert.equal(r.s, 201);
+    assert.deepEqual(r.j.eligibility, ['شرط 1', 'شرط 2']);
+    assert.equal(r.j.published, false);
+    id = r.j.id;
+  });
+  await ok('validation: bad type / bad url / missing title', async () => {
+    assert.equal((await call('POST', '/admin/opportunities', { title: 'x', type: 'zzz' })).s, 422);
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'grant',
+          applyUrl: 'javascript:alert(1)',
+        })
+      ).s,
+      422,
+    );
+    assert.equal((await call('POST', '/admin/opportunities', { type: 'grant' })).s, 422);
+  });
+  await ok('draft is not public', async () =>
+    assert.equal((await call('GET', '/public')).j.opportunities.length, 0),
+  );
+  await ok('publish -> public; expired open -> ended', async () => {
+    assert.equal((await call('PUT', '/admin/opportunities/' + id, { published: true })).s, 200);
+    const o = (await call('GET', '/public')).j.opportunities;
+    assert.equal(o.length, 1);
+    assert.equal(o[0].status, 'ended');
+  });
+  await ok('suggestions: public create, honeypot, short text, admin list', async () => {
+    assert.equal(
+      (
+        await call(
+          'POST',
+          '/suggestions',
+          { name: 'a', kind: 'idea', text: 'اقتراح تجريبي طويل كفاية' },
+          { cookie: false },
+        )
+      ).s,
+      201,
+    );
+    assert.equal(
+      (
+        await call(
+          'POST',
+          '/suggestions',
+          { text: 'bot bot bot bot', website: 'spam' },
+          { cookie: false },
+        )
+      ).s,
+      200,
+    );
+    assert.equal((await call('POST', '/suggestions', { text: 'قصير' }, { cookie: false })).s, 422);
+    const l = (await call('GET', '/admin/suggestions')).j;
+    assert.equal(l.length, 1);
+    assert.equal(l[0].status, 'new');
+    assert.equal(
+      (await call('PUT', '/admin/suggestions/' + l[0].id, { status: 'done', text: 'tampered' })).j
+        .text,
+      l[0].text,
+    );
+  });
+  await ok(
+    'settings: links + announcement reach the public bundle; unsafe URL rejected',
+    async () => {
+      assert.equal(
+        (
+          await call('PUT', '/admin/settings', {
+            links: { youtube: 'https://youtube.com/@x' },
+            announcement: { enabled: true, text: 'مرحبًا', tone: 'success' },
+          })
+        ).s,
+        200,
+      );
+      const p = (await call('GET', '/public')).j.settings;
+      assert.equal(p.links.youtube, 'https://youtube.com/@x');
+      assert.equal(p.announcement.tone, 'success');
+      assert.equal(
+        (await call('PUT', '/admin/settings', { links: { youtube: 'javascript:alert(1)' } })).s,
+        422,
+      );
+    },
+  );
+  await ok('youtube: pinned needs an id; parsers', async () => {
+    assert.equal(
+      (await call('POST', '/admin/youtube/preview', { mode: 'pinned', pinned: '' })).s,
+      400,
+    );
+    assert.equal(parseVideoId('https://youtu.be/dQw4w9WgXcQ?t=4'), 'dQw4w9WgXcQ');
+    assert.equal(parseVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&x=1'), 'dQw4w9WgXcQ');
+    assert.equal(parseVideoId('https://www.youtube.com/shorts/abcdefghijk'), 'abcdefghijk');
+    assert.equal(parseVideoId('nope'), null);
+    const f = parseFeed(
+      '<feed><entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>عنوان &amp; تجربة</title><author><name>قناة</name></author><published>2026-12-01T10:00:00+00:00</published></entry><entry><yt:videoId>BBBBBBBBBBB</yt:videoId><title>تاني</title><published>2026-11-01T10:00:00+00:00</published></entry></feed>',
+    );
+    assert.equal(f.length, 2);
+    assert.equal(f[0].id, 'AAAAAAAAAAA');
+    assert.equal(f[0].title, 'عنوان & تجربة');
+    assert.equal(f[0].channelTitle, 'قناة');
+  });
+  await ok('delete + logout', async () => {
+    assert.equal((await call('DELETE', '/admin/opportunities/' + id)).s, 200);
+    assert.equal((await call('GET', '/public')).j.opportunities.length, 0);
+    await call('POST', '/auth/logout');
+    cookie = '';
+    assert.equal((await call('GET', '/admin/overview')).s, 401);
+  });
+
+  /* ---------- MCP ---------- */
+  const rpc = async (tok: string, method: string, params?: Json, id?: Json) => {
+    const r = await fetch(BASE + '/api/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+      body: JSON.stringify({ jsonrpc: '2.0', id: id === undefined ? 1 : id, method, params }),
+    });
+    const t = await r.text();
+    return { s: r.status, j: t ? JSON.parse(t) : null };
+  };
+  const tool = async (tok: string, name: string, args?: Json) => {
+    const r = await rpc(tok, 'tools/call', { name, arguments: args || {} });
+    const c = r.j.result;
+    return {
+      err: c.isError,
+      text: c.content[0].text,
+      data: c.isError ? null : JSON.parse(c.content[0].text),
+    };
+  };
+  const perms = (o?: Json) => ({
+    collections: {
+      opportunities: Object.assign(
+        {
+          read: 'all',
+          create: 'deny',
+          update: 'deny',
+          delete: 'deny',
+          publish: 'deny',
+          denyFields: [],
+        },
+        o,
+      ),
+    },
+    settings: {},
+    youtubePreview: false,
+  });
+  const mk = async (name: string, p: Json, extra?: Json) => {
+    await call('POST', '/auth/login', { username: 'admin', password: 'pw-for-tests-123' });
+    const r = await call(
+      'POST',
+      '/admin/ai/tokens',
+      Object.assign({ name, permissions: p }, extra || {}),
+    );
+    assert.equal(r.s, 201);
+    return r.j;
+  };
+  let draftsTok: string, approvalTok: string, roTok: string;
+  await ok('mcp: off by default (kill switch), then on', async () => {
+    const t = await mk('drafts-only', perms({ create: 'allow', update: 'allow' }));
+    draftsTok = t.token;
+    assert.equal((await rpc(draftsTok, 'ping')).s, 503);
+    assert.equal((await call('PUT', '/admin/settings', { ai: { enabled: true } })).s, 200);
+    assert.equal((await rpc(draftsTok, 'ping')).s, 200);
+  });
+  await ok('mcp: bad / missing token -> 401; token is stored hashed', async () => {
+    assert.equal((await rpc('hubmcp_' + 'z'.repeat(40), 'ping')).s, 401);
+    const r = await fetch(BASE + '/api/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(r.status, 401);
+    const l = (await call('GET', '/admin/ai/tokens')).j.items;
+    assert.ok(l.every((x: Json) => !x.hash && !JSON.stringify(x).includes(draftsTok)));
+  });
+  await ok('mcp: initialize + notification + tools/list filtered by permissions', async () => {
+    const i = await rpc(draftsTok, 'initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 't', version: '1' },
+    });
+    assert.equal(i.j.result.protocolVersion, '2025-06-18');
+    assert.ok(i.j.result.instructions);
+    const nr = await fetch(BASE + '/api/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + draftsTok },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    });
+    assert.equal(nr.status, 202);
+    const names = (await rpc(draftsTok, 'tools/list')).j.result.tools
+      .map((t: Json) => t.name)
+      .sort();
+    assert.deepEqual(names, [
+      'create_opportunity',
+      'get_my_permissions',
+      'get_opportunity',
+      'get_schema',
+      'list_opportunities',
+      'update_opportunity',
+    ]);
+  });
+  let oid: Json;
+  await ok(
+    'mcp: create is a DRAFT even if published=true is requested (publish denied)',
+    async () => {
+      const r = await tool(draftsTok, 'create_opportunity', {
+        title: 'منحة من الـ AI',
+        type: 'grant',
+        org: 'جهة',
+        applyUrl: 'https://example.com/a',
+        published: true,
+        bogus: 1,
+      });
+      assert.ok(!r.err, r.text);
+      assert.equal(r.data.status, 'created');
+      assert.equal(r.data.item.published, false);
+      assert.ok(r.data.notes.join(' ').includes('draft'));
+      oid = r.data.item.id;
+      assert.equal((await call('GET', '/public')).j.opportunities.length, 0);
+    },
+  );
+  await ok(
+    'mcp: validation error is returned to the AI; update cannot publish; delete tool absent',
+    async () => {
+      assert.ok((await tool(draftsTok, 'create_opportunity', { title: 'x', type: 'nope' })).err);
+      const u = await tool(draftsTok, 'update_opportunity', {
+        id: oid,
+        org: 'جهة جديدة',
+        published: true,
+      });
+      assert.equal(u.data.item.org, 'جهة جديدة');
+      assert.equal(u.data.item.published, false);
+      const d = await tool(draftsTok, 'delete_opportunity', { id: oid });
+      assert.ok(d.err);
+    },
+  );
+  await ok('mcp: approval mode -> proposal queue; nothing changes until approved', async () => {
+    approvalTok = (
+      await mk(
+        'needs-approval',
+        perms({ create: 'approval', update: 'approval', delete: 'approval', publish: 'approval' }),
+      )
+    ).token;
+    const r = await tool(approvalTok, 'create_opportunity', {
+      title: 'تنتظر الموافقة',
+      type: 'course',
+      published: true,
+    });
+    assert.equal(r.data.status, 'pending_approval');
+    assert.equal(
+      (await call('GET', '/admin/opportunities')).j.filter(
+        (x: Json) => x.title === 'تنتظر الموافقة',
+      ).length,
+      0,
+    );
+    const q = (await call('GET', '/admin/ai/proposals')).j.filter(
+      (p: Json) => p.status === 'pending',
+    );
+    assert.equal(q.length, 1);
+    assert.equal(
+      (await call('POST', '/admin/ai/proposals/' + q[0].id + '/approve')).j.status,
+      'approved',
+    );
+    const made = (await call('GET', '/admin/opportunities')).j.find(
+      (x: Json) => x.title === 'تنتظر الموافقة',
+    );
+    assert.ok(made && made.published === true);
+    const d = await tool(approvalTok, 'delete_opportunity', { id: made.id });
+    assert.equal(d.data.status, 'pending_approval');
+    const q2 = (await call('GET', '/admin/ai/proposals')).j.find(
+      (p: Json) => p.status === 'pending',
+    );
+    assert.equal(
+      (await call('POST', '/admin/ai/proposals/' + q2.id + '/reject')).j.status,
+      'rejected',
+    );
+    assert.ok((await call('GET', '/admin/opportunities')).j.some((x: Json) => x.id === made.id));
+  });
+  await ok('mcp: read levels, denied fields, read-only token', async () => {
+    roTok = (await mk('read-only', perms({ read: 'published' }))).token;
+    assert.equal((await tool(roTok, 'list_opportunities')).data.total, 1);
+    assert.ok(
+      (await rpc(roTok, 'tools/list')).j.result.tools.every(
+        (t: Json) => !/^(create|update|delete)_/.test(t.name),
+      ),
+    );
+    const w = await rpc(roTok, 'tools/call', {
+      name: 'create_opportunity',
+      arguments: { title: 'x', type: 'grant' },
+    });
+    assert.ok(w.j.result.isError);
+    const dfTok = (await mk('no-url', perms({ create: 'allow', denyFields: ['applyUrl'] }))).token;
+    assert.ok(
+      !(await rpc(dfTok, 'tools/list')).j.result.tools.find(
+        (t: Json) => t.name === 'create_opportunity',
+      ).inputSchema.properties.applyUrl,
+    );
+    assert.ok(
+      (
+        await tool(dfTok, 'create_opportunity', {
+          title: 'x',
+          type: 'grant',
+          applyUrl: 'https://example.com',
+        })
+      ).err,
+    );
+  });
+  await ok('mcp: settings groups, daily write quota, revoke, expiry, audit log', async () => {
+    const sTok = (
+      await mk(
+        'settings',
+        {
+          collections: {},
+          settings: { announcement: 'write', links: 'read', youtube: 'none' },
+          youtubePreview: false,
+        },
+        { limits: { perMinute: 60, writesPerDay: 2 } },
+      )
+    ).token;
+    assert.equal(
+      (
+        await tool(sTok, 'update_settings', {
+          group: 'announcement',
+          values: { enabled: true, text: 'من الـ AI' },
+        })
+      ).data.status,
+      'updated',
+    );
+    assert.equal((await call('GET', '/public')).j.settings.announcement.text, 'من الـ AI');
+    assert.ok(
+      (
+        await tool(sTok, 'update_settings', {
+          group: 'links',
+          values: { youtube: 'https://x.com' },
+        })
+      ).err,
+    );
+    assert.ok((await tool(sTok, 'get_settings', { group: 'youtube' })).err);
+    await tool(sTok, 'update_settings', { group: 'announcement', values: { text: 'تاني' } });
+    const q = await tool(sTok, 'update_settings', {
+      group: 'announcement',
+      values: { text: 'تالت' },
+    });
+    assert.ok(q.err && /limit/i.test(q.text));
+    const tk = (await call('GET', '/admin/ai/tokens')).j.items.find(
+      (x: Json) => x.name === 'settings',
+    );
+    await call('PUT', '/admin/ai/tokens/' + tk.id, { name: 'settings', active: false });
+    assert.equal((await rpc(sTok, 'ping')).s, 401);
+    const exp = (await mk('expired', perms({}), { expiresAt: '2020-01-01' })).token;
+    assert.equal((await rpc(exp, 'ping')).s, 401);
+    const log = (await call('GET', '/admin/ai/audit')).j;
+    assert.ok(
+      log.some((x: Json) => x.status === 'denied') &&
+        log.some((x: Json) => x.status === 'pending') &&
+        log.some((x: Json) => x.status === 'ok'),
+    );
+  });
+  await ok('mcp: tools carry hints; a broken body is a JSON-RPC error', async () => {
+    const tools = (await rpc(draftsTok, 'tools/list')).j.result.tools as Json[];
+    const byName = (name: string) => tools.find((t) => t.name === name);
+    assert.equal(byName('list_opportunities').annotations.readOnlyHint, true);
+    assert.equal(byName('create_opportunity').annotations.readOnlyHint, false);
+    assert.equal(byName('create_opportunity').annotations.destructiveHint, false);
+    const bad = await fetch(BASE + '/api/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + draftsTok },
+      body: '{not json',
+    });
+    assert.equal(bad.status, 400);
+    assert.equal(((await bad.json()) as Json).error.code, -32700);
+  });
+  await ok(
+    'mcp: bad Origin is 403 (never 500); CORS preflight only for allowed origins',
+    async () => {
+      const post = (origin: string) =>
+        fetch(BASE + '/api/mcp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + draftsTok,
+            Origin: origin,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+        });
+      assert.equal((await post('null')).status, 403);
+      assert.equal((await post('https://evil.example')).status, 403);
+      const same = await post(BASE);
+      assert.equal(same.status, 200);
+      assert.equal(same.headers.get('access-control-allow-origin'), BASE);
+      const evil = await fetch(BASE + '/api/mcp', {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' },
+      });
+      assert.equal(evil.status, 204);
+      assert.equal(evil.headers.get('access-control-allow-origin'), null);
+      const mine = await fetch(BASE + '/api/mcp', {
+        method: 'OPTIONS',
+        headers: { Origin: BASE, 'Access-Control-Request-Method': 'POST' },
+      });
+      assert.equal(mine.status, 204);
+      assert.ok((mine.headers.get('access-control-allow-headers') || '').includes('Authorization'));
+    },
+  );
+  await ok('mcp: the admin overview counts match the real data', async () => {
+    const overview = (await call('GET', '/admin/overview')).j;
+    const list = (await call('GET', '/admin/opportunities')).j as Json[];
+    assert.equal(overview.collections.opportunities.total, list.length);
+    assert.equal(
+      overview.collections.opportunities.published,
+      list.filter((item) => item.published).length,
+    );
+  });
+  await ok('mcp: failed logins are rate limited (20 per minute per IP)', async () => {
+    let last = 0;
+    for (let i = 0; i < 25; i++) last = (await rpc('hubmcp_' + 'y'.repeat(40), 'ping')).s;
+    assert.equal(last, 429);
+  });
+  await ok('mcp: GET not supported; kill switch closes everything again', async () => {
+    assert.equal((await fetch(BASE + '/api/mcp')).status, 405);
+    await call('PUT', '/admin/settings', { ai: { enabled: false } });
+    assert.equal((await rpc(draftsTok, 'ping')).s, 503);
+  });
+
+  /* ---------- cache, health, rate limit (Supabase migration) ---------- */
+  await ok(
+    'cache: public bundle carries CDN policy, cache tag and ETag; If-None-Match -> 304',
+    async () => {
+      const r1 = await fetch(BASE + '/api/public');
+      assert.equal(r1.status, 200);
+      assert.match(
+        r1.headers.get('vercel-cdn-cache-control') || '',
+        /s-maxage=300.*stale-while-revalidate/,
+      );
+      assert.equal(r1.headers.get('vercel-cache-tag'), 'hub-public');
+      assert.match(r1.headers.get('cache-control') || '', /max-age=0/);
+      const et = r1.headers.get('etag');
+      assert.ok(et);
+      assert.equal(
+        (await fetch(BASE + '/api/public', { headers: { 'If-None-Match': et } })).status,
+        304,
+      );
+    },
+  );
+  await ok('cache: admin API is never cached or tagged', async () => {
+    const r = await fetch(BASE + '/api/admin/overview', { headers: { Cookie: cookie } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.ok(!r.headers.get('vercel-cache-tag'));
+  });
+  await ok(
+    'cache: publishing changes the ETag (a 304 can never hide new content) and deleting restores it',
+    async () => {
+      const e1 = (await fetch(BASE + '/api/public')).headers.get('etag');
+      const c = await call('POST', '/admin/opportunities', {
+        title: 'ETag test',
+        type: 'course',
+        published: true,
+      });
+      assert.equal(c.s, 201);
+      assert.notEqual((await fetch(BASE + '/api/public')).headers.get('etag'), e1);
+      assert.equal((await call('DELETE', '/admin/opportunities/' + c.j.id)).s, 200);
+      assert.equal((await fetch(BASE + '/api/public')).headers.get('etag'), e1);
+    },
+  );
+  await ok('health: round-trips the database', async () => {
+    const r = await call('GET', '/health');
+    assert.equal(r.s, 200);
+    assert.equal(r.j.ok, true);
+    assert.equal(r.j.storage, BACKEND === 'mock' ? 'supabase' : 'local-file');
+  });
+  await ok('rate limit: suggestions are capped at 5 per hour per IP', async () => {
+    const post = () =>
+      call('POST', '/suggestions', { text: 'اقتراح تجريبي طويل كفاية' }, { cookie: false });
+    assert.equal((await post()).s, 201);
+    assert.equal((await post()).s, 201);
+    assert.equal((await post()).s, 429);
+  });
+  console.log(process.exitCode ? 'SOME TESTS FAILED' : 'all ' + n + ' passed');
+  stop();
+})().catch((e) => {
+  console.error(e);
+  stop();
+  process.exit(1);
+});

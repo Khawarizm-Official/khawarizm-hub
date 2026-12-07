@@ -1,0 +1,18 @@
+/* ===== Highlighter word + hand-drawn squiggle (draws in) ===== */
+.mark {
+  position: relative;
+  display: inline-block;
+  background: var(--gold-soft);
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.mark--draw::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -12px;
+  height: 14px;
+  background: no-repeat center/100% 100%
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 14' preserveAspectRatio='none'%3E%3Cpath d='M3 8C30 1 50 13 80 7S130 2 160 8 180 10 187 5' fill='none' stroke='%231971C2' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation: reveal 0.9s 0.35s var(--ease) both;
+}
