@@ -1,7 +1,10 @@
 /** Domain types for every entity the hub stores. `src/shared/schema` mirrors these shapes. */
 
-export type OpportunityType = 'grant' | 'competition' | 'course' | 'workshop';
+export type OpportunityType =
+  'grant' | 'competition' | 'course' | 'workshop' | 'internship' | 'job';
 export type OpportunityStatus = 'open' | 'soon' | 'ended';
+/** `date` = a confirmed deadline; the rest explain why there is no usable date. */
+export type DeadlineStatus = 'date' | 'not_announced' | 'unknown' | 'rolling' | 'none';
 export type Country = 'egypt' | 'arab' | 'europe' | 'online';
 export type Funding = 'free' | 'partial' | 'paid';
 export type CourseStatus = 'soon' | 'open';
@@ -26,12 +29,16 @@ export type Opportunity = ItemBase & {
   funding: Funding;
   title: string;
   org: string;
-  /** `YYYY-MM-DD`, empty when open-ended (placeholder text such as `[آخر موعد]` is allowed). */
+  /** `YYYY-MM-DD` only when `deadlineStatus` is `date`; empty for every other status. */
   deadline: string;
+  /** Where the deadline stands; stored separately so a missing date never looks expired. */
+  deadlineStatus: DeadlineStatus;
   summary: string;
   eligibility: string[];
   benefits: string[];
   steps: string[];
+  /** Optional note shown to visitors when the source leaves something important unclear. */
+  notes: string;
   applyUrl: string;
   sourceVideoUrl: string;
   featured: boolean;

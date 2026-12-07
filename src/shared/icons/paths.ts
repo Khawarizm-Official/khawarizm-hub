@@ -14,6 +14,8 @@ export const iconPaths = {
     '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5c0 3 1 4.5 3.5 5M16 6h3.5c0 3-1 4.5-3.5 5M12 13v4M8.5 20h7M10 17h4"/>',
   book: '<path d="M4 5.5c0-.5 2-1 4-1s4 .7 4 2v13c0-1.3-2-2-4-2s-4 .5-4 1z"/><path d="M20 5.5c0-.5-2-1-4-1s-4 .7-4 2v13c0-1.3 2-2 4-2s4 .5 4 1z"/>',
   pencil: '<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/><path d="M14.5 6.5l3 3"/>',
+  briefcase:
+    '<rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M9 7.5V5.5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18M10 12.5v2h4v-2"/>',
   code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',

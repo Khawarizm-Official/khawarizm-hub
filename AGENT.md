@@ -18,7 +18,7 @@ The Hub is the community front door of Khawarizm (Arabic, RTL, Egyptian-dialect 
 - **Never invent facts**: no fake numbers, names, prices, dates. Unknown values stay `[bracketed]` placeholders (e.g. `[اسم الفرصة]`). Components render `[...]` values with a dashed placeholder style automatically.
 
 ## 2. Owner and working style
-- Owner: Ahmed ("Thunder"/"Bahrawy"), self-taught full-stack developer, founder of Khwarizm Academy. Talk to him in **Egyptian Arabic**, short and direct.
+- Owner: Ahmed ("Thunder"/"Bahrawy"), self-taught full-stack developer, founder of Khwarizm Academy. Always respond in **English**, short and direct (UI copy stays Arabic/RTL).
 - He wants lean, smart work: don't burn resources, don't over-think, but deliver high quality. Ask at most one question, and only when truly blocked.
 - He prefers seeing real output over discussion. Say plainly what is verified and what is not.
 
@@ -89,11 +89,13 @@ Rules:
 ```
 Opportunity {
   id: string            // 'opp-1' → URL param today, slug later
-  type: 'grant'|'competition'|'course'|'workshop'
+  type: 'grant'|'competition'|'course'|'workshop'|'internship'|'job'
   status: 'open'|'soon'|'ended'
   country: 'egypt'|'arab'|'europe'|'online'
   funding: 'free'|...   // 'free' shows the green "مجانية" chip
-  title, org, deadline, summary: string
+  title, org, summary, notes: string
+  deadline: string      // 'YYYY-MM-DD' only when deadlineStatus = 'date'
+  deadlineStatus: 'date'|'not_announced'|'unknown'|'rolling'|'none'
   eligibility[], benefits[], steps[]: string[]
   applyUrl: string      // official source link (button "قدّم من الرابط الرسمي")
   sourceVideoUrl: string
@@ -122,7 +124,7 @@ per-page metadata/canonical/OG/Twitter, JSON-LD, dynamic OG images, sitemap/robo
 redirects, the unchanged API adapter and MCP, and the vanilla admin mounted at `/admin`.
 Visual parity was checked at 1440px and 390px against the old build; Lighthouse on the
 production build is 100/100/100/100 (mobile + desktop) on `/`, `/opportunities` and a
-detail page. `bun run test:api` passes 27 tests (local-file + mock backend).
+detail page. `bun run test:api` passes 35 tests (local-file + mock backend).
 Also done (Dec 2026): /admin, the whole API, YouTube integration, suggestions inbox,
 announcement bar, real data loading, canonical URLs on khawarizmhub.vercel.app.
 Open:

@@ -1,7 +1,8 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { collections, type CollectionDefinition } from '@/shared/schema';
+import { resolveDeadlineStatus } from '@/shared/lib/dates';
+import { collections, taxonomy, type CollectionDefinition } from '@/shared/schema';
 import type { CollectionName } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 import type { AdminItem } from '../api/api-types';
@@ -70,7 +71,15 @@ const ItemRow = memo(function ItemRow({
   const published = hasPublishedField(definition);
   const statusField = definition.fields.find((field) => field.key === 'status');
   const title = titleOf(definition, item);
-  const deadline = definition.meta.includes('deadline') ? relativeDays(item.deadline) : null;
+  const deadlineStatus = definition.meta.includes('deadline') ? resolveDeadlineStatus(item) : null;
+  const days = deadlineStatus === 'date' ? relativeDays(item.deadline) : null;
+  const deadline = deadlineStatus
+    ? {
+        label: days?.label || taxonomy.deadlineStatuses[deadlineStatus],
+        late: days?.late ?? false,
+        soon: days?.soon ?? false,
+      }
+    : null;
   return (
     <article className={'row sketch' + (selected ? ' row--selected' : '')} data-id={item.id}>
       <input

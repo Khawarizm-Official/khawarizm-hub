@@ -20,6 +20,8 @@ export const footerColumns: FooterColumn[] = [
       { label: 'مسابقات', href: '/opportunities?type=competition' },
       { label: 'كورسات مجانية', href: '/opportunities?type=course' },
       { label: 'ورش', href: '/opportunities?type=workshop' },
+      { label: 'تدريبات', href: '/opportunities?type=internship' },
+      { label: 'وظائف', href: '/opportunities?type=job' },
     ],
   },
   {

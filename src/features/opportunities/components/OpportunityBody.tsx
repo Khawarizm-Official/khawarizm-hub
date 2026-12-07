@@ -21,6 +21,11 @@ function BulletSection({ title, items }: { title: string; items: string[] }) {
 export function OpportunityBody({ opportunity }: { opportunity: Opportunity }) {
   return (
     <div className="detail__main" style={{ flex: 2 }}>
+      {opportunity.notes ? (
+        <section className="opp-note card sketch fill-yellow" role="note">
+          <p className="t-body">{opportunity.notes}</p>
+        </section>
+      ) : null}
       {opportunity.summary ? (
         <section>
           <h2>نبذة</h2>

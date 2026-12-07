@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import { resolveDeadlineStatus } from '@/shared/lib/dates';
 import { collections, taxonomy } from '@/shared/schema';
 import type { CollectionName } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -40,7 +41,9 @@ function OpportunityPreview({ values }: { values: Values }) {
   const type = taxonomy.types[String(values.type) as keyof typeof taxonomy.types];
   const status = taxonomy.statuses[String(values.status) as keyof typeof taxonomy.statuses];
   const funding = taxonomy.funding[String(values.funding) as keyof typeof taxonomy.funding];
-  const days = relativeDays(values.deadline);
+  const deadlineStatus = resolveDeadlineStatus(values);
+  const days = deadlineStatus === 'date' ? relativeDays(values.deadline) : null;
+  const deadlineLabel = days ? days.label : taxonomy.deadlineStatuses[deadlineStatus];
   const summary = String(values.summary || '');
   return (
     <aside className="live sketch fill-yellow" aria-label="معاينة الكارت">
@@ -51,13 +54,11 @@ function OpportunityPreview({ values }: { values: Values }) {
         {funding && values.funding === 'free' ? (
           <span className="chip chip--sm bg-green">{funding}</span>
         ) : null}
-        {days ? (
-          <span
-            className={'chip chip--sm' + (days.late ? ' bg-pink' : days.soon ? ' bg-yellow' : '')}
-          >
-            {days.label}
-          </span>
-        ) : null}
+        <span
+          className={'chip chip--sm' + (days?.late ? ' bg-pink' : days?.soon ? ' bg-yellow' : '')}
+        >
+          {deadlineLabel}
+        </span>
       </div>
       <p className="t-h4 live__title">{String(values.title || '') || 'عنوان الفرصة هيظهر هنا'}</p>
       {values.org ? <p className="muted t-small">{String(values.org)}</p> : null}

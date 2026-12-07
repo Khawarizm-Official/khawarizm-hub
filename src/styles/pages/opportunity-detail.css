@@ -8,6 +8,12 @@
 .detail__main section + section {
   margin-top: 38px;
 }
+.opp-note {
+  padding: 18px 22px;
+}
+.opp-note p {
+  margin: 0;
+}
 .detail__main h2 {
   font: 700 28px/40px var(--font-ui);
   margin-bottom: 12px;

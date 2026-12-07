@@ -1,4 +1,4 @@
-import { fmtDate } from '@/shared/lib/dates';
+import { deadlineText } from '@/shared/lib/dates';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -20,8 +20,7 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
         {opportunity.title}
       </h1>
       <p className="t-body-lg">
-        <span>{opportunity.org || '—'}</span> · آخر موعد{' '}
-        <span>{opportunity.deadline ? fmtDate(opportunity.deadline) : 'مفتوحة'}</span>
+        <span>{opportunity.org || '—'}</span> · <span>{deadlineText(opportunity)}</span>
       </p>
     </header>
   );

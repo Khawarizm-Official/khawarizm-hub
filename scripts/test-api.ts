@@ -159,6 +159,55 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.equal(o.length, 1);
     assert.equal(o[0].status, 'ended');
   });
+  await ok('opportunities: internship/job + missing deadline status + notes', async () => {
+    const internship = await call('POST', '/admin/opportunities', {
+      title: 'تدريب اختبار',
+      type: 'internship',
+      deadlineStatus: 'not_announced',
+      notes: '⚠️ ملاحظة: المصدر الرسمي مش موضح آخر موعد للتقديم.',
+    });
+    assert.equal(internship.s, 201);
+    assert.equal(internship.j.type, 'internship');
+    assert.equal(internship.j.deadline, '');
+    assert.equal(internship.j.deadlineStatus, 'not_announced');
+    assert.equal(internship.j.notes, '⚠️ ملاحظة: المصدر الرسمي مش موضح آخر موعد للتقديم.');
+    const job = await call('POST', '/admin/opportunities', {
+      title: 'وظيفة اختبار',
+      type: 'job',
+      deadlineStatus: 'rolling',
+    });
+    assert.equal(job.s, 201);
+    assert.equal(job.j.type, 'job');
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'job',
+          deadlineStatus: 'whenever',
+        })
+      ).s,
+      422,
+    );
+    // A missing deadline is NOT expired: publish it, check, then hide again.
+    assert.equal(
+      (await call('PUT', '/admin/opportunities/' + internship.j.id, { published: true })).s,
+      200,
+    );
+    const published = (await call('GET', '/public')).j.opportunities.find(
+      (item: Json) => item.id === internship.j.id,
+    );
+    assert.ok(published);
+    assert.equal(published.status, 'open');
+    assert.equal(published.deadlineStatus, 'not_announced');
+    assert.equal(published.notes, internship.j.notes);
+    assert.equal(
+      (await call('PUT', '/admin/opportunities/' + internship.j.id, { published: false })).s,
+      200,
+    );
+    assert.equal((await call('GET', '/public')).j.opportunities.length, 1);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + internship.j.id)).s, 200);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + job.j.id)).s, 200);
+  });
   await ok('suggestions: public create, honeypot, short text, admin list', async () => {
     assert.equal(
       (
@@ -328,6 +377,19 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       'list_opportunities',
       'update_opportunity',
     ]);
+    const schema = (await tool(draftsTok, 'get_schema')).data;
+    const fields = schema.collections.opportunities.fields as Json[];
+    const typeField = fields.find((field) => field.key === 'type');
+    const deadlineField = fields.find((field) => field.key === 'deadlineStatus');
+    assert.ok(typeField.options.internship && typeField.options.job);
+    assert.deepEqual(Object.keys(deadlineField.options).sort(), [
+      'date',
+      'none',
+      'not_announced',
+      'rolling',
+      'unknown',
+    ]);
+    assert.equal(schema.taxonomy.deadlineStatuses.not_announced, 'الموعد غير معلن');
   });
   let oid: Json;
   await ok(
@@ -364,6 +426,25 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       assert.ok(d.err);
     },
   );
+  await ok('mcp: internship with a missing deadline and notes', async () => {
+    const r = await tool(draftsTok, 'create_opportunity', {
+      title: 'تدريب من الـ AI',
+      type: 'internship',
+      deadlineStatus: 'not_announced',
+      notes: 'المصدر الرسمي مش موضح الموعد النهائي.',
+    });
+    assert.ok(!r.err, r.text);
+    assert.equal(r.data.item.type, 'internship');
+    assert.equal(r.data.item.deadline, '');
+    assert.equal(r.data.item.deadlineStatus, 'not_announced');
+    assert.equal(r.data.item.notes, 'المصدر الرسمي مش موضح الموعد النهائي.');
+    const bad = await tool(draftsTok, 'create_opportunity', {
+      title: 'x',
+      type: 'job',
+      deadlineStatus: 'nope',
+    });
+    assert.ok(bad.err);
+  });
   await ok('mcp: approval mode -> proposal queue; nothing changes until approved', async () => {
     approvalTok = (
       await mk(

@@ -1,4 +1,5 @@
-import type { Opportunity } from '@/shared/types/domain';
+import { taxonomy } from '@/shared/schema';
+import type { DeadlineStatus, Opportunity } from '@/shared/types/domain';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -25,10 +26,51 @@ export function today(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/** An "open" opportunity whose deadline already passed is shown as "ended". */
+type DeadlineFields = {
+  deadline?: unknown;
+  deadlineStatus?: unknown;
+  [key: string]: unknown;
+};
+
+const isDeadlineStatus = (value: unknown): value is DeadlineStatus =>
+  typeof value === 'string' &&
+  Object.prototype.hasOwnProperty.call(taxonomy.deadlineStatuses, value);
+
+/**
+ * The deadline status, with old items handled gracefully:
+ * an ISO date means `date`; a missing date means `none`; other legacy text means `unknown`.
+ */
+export function resolveDeadlineStatus(item: DeadlineFields): DeadlineStatus {
+  const stored = isDeadlineStatus(item.deadlineStatus) ? item.deadlineStatus : 'date';
+  if (stored !== 'date') return stored;
+  const deadline = typeof item.deadline === 'string' ? item.deadline : '';
+  if (isIsoDate(deadline)) return 'date';
+  return deadline ? 'unknown' : 'none';
+}
+
+/** The short label of the deadline status ("الموعد غير معلن", "التقديم مستمر"...). */
+export function deadlineStatusLabel(item: DeadlineFields): string {
+  return taxonomy.deadlineStatuses[resolveDeadlineStatus(item)];
+}
+
+/** The date when confirmed, otherwise the status label. Never invents a date. */
+export function formatDeadline(item: DeadlineFields): string {
+  const status = resolveDeadlineStatus(item);
+  if (status === 'date') return fmtDate(String(item.deadline || ''));
+  return taxonomy.deadlineStatuses[status];
+}
+
+/** Full line for cards and headers: a dated deadline gets the "آخر موعد" prefix. */
+export function deadlineText(item: DeadlineFields): string {
+  const value = formatDeadline(item);
+  return resolveDeadlineStatus(item) === 'date' ? 'آخر موعد: ' + value : value;
+}
+
+/** An "open" opportunity is shown as "ended" only when it has a confirmed date that passed. */
 export function effectiveStatus(opportunity: Opportunity, todayIso: string = today()): Opportunity {
   const expired =
     opportunity.status === 'open' &&
+    resolveDeadlineStatus(opportunity) === 'date' &&
     isIsoDate(opportunity.deadline) &&
     opportunity.deadline < todayIso;
   return expired ? { ...opportunity, status: 'ended' } : opportunity;

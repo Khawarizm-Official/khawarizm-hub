@@ -14,7 +14,7 @@ interface FieldRendererProps {
 }
 
 /** A select with this many options or fewer is shown as chips (one tap instead of a dropdown). */
-const MAX_CHIP_OPTIONS = 4;
+const MAX_CHIP_OPTIONS = 6;
 const DEFAULT_LINES_MAX_ITEMS = 12;
 const COUNTER_WARN_RATIO = 0.9;
 const URL_PATTERN = /^(https?:\/\/\S+|mailto:\S+|\/\S*|#\S*)?$/;

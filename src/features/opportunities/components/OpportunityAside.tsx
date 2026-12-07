@@ -1,4 +1,4 @@
-import { fmtDate } from '@/shared/lib/dates';
+import { formatDeadline } from '@/shared/lib/dates';
 import { safeUrl } from '@/shared/lib/format';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
@@ -9,7 +9,7 @@ export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) 
     ['الجهة', opportunity.org || '—'],
     ['الدولة', taxonomy.countries[opportunity.country] || ''],
     ['الحالة', taxonomy.statuses[opportunity.status] || ''],
-    ['آخر موعد', opportunity.deadline ? fmtDate(opportunity.deadline) : 'مفتوحة'],
+    ['آخر موعد', formatDeadline(opportunity)],
   ];
   return (
     <aside className="card sketch pad detail__aside" style={{ padding: 26 }}>

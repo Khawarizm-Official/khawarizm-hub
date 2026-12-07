@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { loadCairoFont } from '@/server/og/cairo-font';
 import { getPublicData } from '@/server/content/public-data';
 import { ogImage } from '@/shared/config/site';
-import { fmtDate } from '@/shared/lib/dates';
+import { deadlineText } from '@/shared/lib/dates';
 import { nbsp, ogLines } from '@/shared/lib/og-text';
 import { taxonomy } from '@/shared/schema';
 import { findOpportunity } from '../lib/find-opportunity';
@@ -17,10 +17,7 @@ export async function OpportunityOgImage({ params }: { params: Promise<{ id: str
   const type = opportunity ? taxonomy.types[opportunity.type] || taxonomy.types.grant : null;
   const title = opportunity ? opportunity.title : 'الفرصة مش موجودة';
   const org = opportunity && opportunity.org ? opportunity.org : 'مجتمع خوارزم';
-  const deadline =
-    opportunity && opportunity.deadline
-      ? 'آخر موعد: ' + fmtDate(opportunity.deadline)
-      : 'مفتوحة بدون موعد محدد';
+  const deadline = opportunity ? deadlineText(opportunity) : 'مفيش موعد نهائي';
   const lines = ogLines(title, TITLE_MAX_CHARS, TITLE_MAX_LINES);
 
   return new ImageResponse(

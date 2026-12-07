@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { fmtDate } from '@/shared/lib/dates';
+import { deadlineText } from '@/shared/lib/dates';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -32,11 +32,7 @@ export function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
       </h3>
       {opportunity.org ? <PlaceholderLine text={opportunity.org} /> : null}
       <div style={{ height: 8 }} />
-      {opportunity.deadline ? (
-        <PlaceholderLine text={'آخر موعد: ' + fmtDate(opportunity.deadline)} />
-      ) : (
-        <p className="muted">مفتوحة بدون موعد محدد</p>
-      )}
+      <PlaceholderLine text={deadlineText(opportunity)} />
       <div className="cluster opp-card__tags">
         <span className="chip chip--sm">{taxonomy.countries[opportunity.country] || ''}</span>
         <span className="chip chip--sm">{taxonomy.statuses[opportunity.status] || ''}</span>

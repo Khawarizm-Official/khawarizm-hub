@@ -5,8 +5,9 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 
 | Area | What you can change | Where it shows | Status |
 |---|---|---|---|
-| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة), status, country, funding, org, deadline, summary, eligibility[], benefits[], steps[], official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters), details page, related list | **Live** |
-| Opportunity auto-status | an "open" opportunity whose deadline passed is shown as "انتهت" automatically | all lists | **Live** |
+| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة/تدريب/وظيفة), status, country, funding, org, deadline + deadline status, summary, notes, eligibility[], benefits[], steps[], official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters), details page, related list | **Live** |
+| **Deadline status** | separate from the date: موعد محدد / غير معلن / غير معروف / تقديم مستمر / بدون موعد. Missing or unknown deadlines are never shown as expired | cards, details, admin | **Live** |
+| Opportunity auto-status | an "open" opportunity whose **confirmed** deadline passed is shown as "انتهت" automatically | all lists | **Live** |
 | **Courses** | title, status (قريبًا/متاح), level, duration, description, link, order, published | `/courses` | **Live** |
 | **Groups** | name, description, WhatsApp link, Telegram link, members text, order, published | `/community#groups` | **Live** |
 | **Activities** | title, status (شغال/قريبًا/خلص), date text, link, published | `/community` | **Live** |

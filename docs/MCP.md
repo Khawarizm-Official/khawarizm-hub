@@ -22,7 +22,8 @@ Rules enforced by the server (not by the AI's good behavior):
 - `tools/list` only shows tools the token may use, and every `tools/call` re-checks permissions.
 - Publishing: with `publish = deny`, a create/update that asks for `published: true` is saved as a **draft** and the AI is told so. With `approval`, the item is saved as a draft and a *publish proposal* is queued.
 - Denied fields are rejected with a clear error. Unknown fields are ignored and reported.
-- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs.
+- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs. Opportunity types and deadline statuses come from the same taxonomy (`grant`, `competition`, `course`, `workshop`, `internship`, `job`; deadline status `date`, `not_announced`, `unknown`, `rolling`, `none`).
+- The AI is told never to guess a deadline: without a confirmed date it must set `deadlineStatus` and leave `deadline` empty. `notes` records missing or unclear source information.
 - Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
 
 ## Tools (generated from `src/shared/schema/`)
@@ -60,7 +61,7 @@ The authorization code table is `hub_oauth_codes` (`supabase/migrations/20261207
 ## Limits and honest notes
 - Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth refresh tokens.
 - Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
-- Tested here with a JSON-RPC integration suite (33 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+- Tested here with a JSON-RPC integration suite (35 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation) and a browser run of the admin; not tested with a real AI client or a hosted connector.
 
 
 ## Production notes (Dec 2026)

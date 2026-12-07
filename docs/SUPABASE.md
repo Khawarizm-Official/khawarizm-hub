@@ -2,7 +2,7 @@
 
 ## Data
 `src/server/db/` is the only file that knows where data lives. Supabase Postgres through its REST API (PostgREST), plain `fetch`, no SDK, no dependencies.
-Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql` plus the OAuth code table in `supabase/migrations/20261207000000_oauth.sql` (run both once in the Supabase SQL editor).
+Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`, the OAuth code table in `supabase/migrations/20261207000000_oauth.sql`, and the deadline-status backfill in `supabase/migrations/20261208000000_deadline_status.sql` (run all three once in the Supabase SQL editor).
 
 | Table | Holds |
 |---|---|
