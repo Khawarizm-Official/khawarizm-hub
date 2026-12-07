@@ -390,6 +390,30 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       'unknown',
     ]);
     assert.equal(schema.taxonomy.deadlineStatuses.not_announced, 'الموعد غير معلن');
+
+    // The tools clients actually receive must expose the same values (not just get_schema).
+    const listed = (await rpc(draftsTok, 'tools/list')).j.result.tools as Json[];
+    const createTool = listed.find((t) => t.name === 'create_opportunity');
+    const updateTool = listed.find((t) => t.name === 'update_opportunity');
+    for (const t of [createTool, updateTool]) {
+      assert.deepEqual(t.inputSchema.properties.type.enum, [
+        'grant',
+        'competition',
+        'course',
+        'workshop',
+        'internship',
+        'job',
+      ]);
+      assert.deepEqual(t.inputSchema.properties.deadlineStatus.enum, [
+        'date',
+        'not_announced',
+        'unknown',
+        'rolling',
+        'none',
+      ]);
+      assert.equal(t.inputSchema.properties.notes.type, 'string');
+    }
+    assert.ok(createTool.inputSchema.required.includes('deadlineStatus'));
   });
   let oid: Json;
   await ok(
@@ -444,6 +468,42 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       deadlineStatus: 'nope',
     });
     assert.ok(bad.err);
+  });
+  await ok('mcp: job + all deadline statuses + update round-trip', async () => {
+    const statuses = ['date', 'not_announced', 'unknown', 'rolling', 'none'];
+    const made: Json[] = [];
+    for (const status of statuses) {
+      const r = await tool(draftsTok, 'create_opportunity', {
+        title: 'وظيفة ' + status,
+        type: 'job',
+        deadlineStatus: status,
+        ...(status === 'date' ? { deadline: '2027-05-01' } : {}),
+      });
+      assert.ok(!r.err, r.text);
+      assert.equal(r.data.item.type, 'job');
+      assert.equal(r.data.item.deadlineStatus, status);
+      assert.equal(r.data.item.published, false);
+      made.push(r.data.item);
+    }
+    assert.equal(made.length, 5);
+
+    const note = '⚠️ ملاحظة: المصدر الرسمي مش موضح آخر موعد للتقديم.';
+    const u = await tool(draftsTok, 'update_opportunity', {
+      id: made[0].id,
+      type: 'internship',
+      deadlineStatus: 'unknown',
+      deadline: '',
+      notes: note,
+    });
+    assert.ok(!u.err, u.text);
+    assert.equal(u.data.item.type, 'internship');
+    assert.equal(u.data.item.deadlineStatus, 'unknown');
+    assert.equal(u.data.item.notes, note);
+
+    const got = await tool(draftsTok, 'get_opportunity', { id: made[0].id });
+    assert.equal(got.data.type, 'internship');
+    assert.equal(got.data.deadlineStatus, 'unknown');
+    assert.equal(got.data.notes, note);
   });
   await ok('mcp: approval mode -> proposal queue; nothing changes until approved', async () => {
     approvalTok = (

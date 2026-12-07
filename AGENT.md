@@ -124,7 +124,7 @@ per-page metadata/canonical/OG/Twitter, JSON-LD, dynamic OG images, sitemap/robo
 redirects, the unchanged API adapter and MCP, and the vanilla admin mounted at `/admin`.
 Visual parity was checked at 1440px and 390px against the old build; Lighthouse on the
 production build is 100/100/100/100 (mobile + desktop) on `/`, `/opportunities` and a
-detail page. `bun run test:api` passes 35 tests (local-file + mock backend).
+detail page. `bun run test:api` passes 36 tests (local-file + mock backend).
 Also done (Dec 2026): /admin, the whole API, YouTube integration, suggestions inbox,
 announcement bar, real data loading, canonical URLs on khawarizmhub.vercel.app.
 Open:

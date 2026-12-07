@@ -61,7 +61,7 @@ The authorization code table is `hub_oauth_codes` (`supabase/migrations/20261207
 ## Limits and honest notes
 - Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth refresh tokens.
 - Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
-- Tested here with a JSON-RPC integration suite (35 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+- Tested here with a JSON-RPC integration suite (36 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, and the real `tools/list` schemas for opportunity types, deadline statuses and notes) and a browser run of the admin; not tested with a real AI client or a hosted connector.
 
 
 ## Production notes (Dec 2026)
