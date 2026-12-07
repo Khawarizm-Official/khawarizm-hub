@@ -21,6 +21,23 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      /* OAuth discovery (RFC 9728 / RFC 8414) is served by the API router. */
+      {
+        source: '/.well-known/oauth-protected-resource',
+        destination: '/api/oauth/metadata/protected-resource',
+      },
+      {
+        source: '/.well-known/oauth-protected-resource/:path*',
+        destination: '/api/oauth/metadata/protected-resource',
+      },
+      {
+        source: '/.well-known/oauth-authorization-server',
+        destination: '/api/oauth/metadata/authorization-server',
+      },
+      {
+        source: '/.well-known/oauth-authorization-server/:path*',
+        destination: '/api/oauth/metadata/authorization-server',
+      },
       /* Keep old detail links working (?id= is forwarded to the page, which redirects to the clean URL). */
       { source: '/opportunity.html', destination: '/opportunity' },
     ];

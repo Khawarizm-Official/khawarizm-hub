@@ -8,6 +8,7 @@ import { adminOverview } from './routes/admin-overview';
 import { getSettingsRoute, previewYoutube, putSettings } from './routes/admin-settings';
 import { getSessionRoute, login, logout } from './routes/auth';
 import { getHealth } from './routes/health';
+import * as oauth from './routes/oauth';
 import { postSuggestion } from './routes/suggestions';
 import { getLatestVideoRoute, getPublic } from './routes/public';
 
@@ -25,6 +26,21 @@ interface Route {
 
 const routes: Route[] = [
   { method: '*', path: '/api/mcp/*', handler: ({ request }) => handleMcp(request) },
+  // OAuth discovery, dynamic registration, consent POST and token exchange for MCP.
+  {
+    method: 'GET',
+    path: '/api/oauth/metadata/protected-resource',
+    handler: oauth.getProtectedResourceMetadata,
+  },
+  {
+    method: 'GET',
+    path: '/api/oauth/metadata/authorization-server',
+    handler: oauth.getAuthorizationServerMetadata,
+  },
+  { method: 'POST', path: '/api/oauth/register', handler: oauth.registerClient },
+  { method: 'POST', path: '/api/oauth/authorize', handler: oauth.postAuthorize },
+  { method: 'POST', path: '/api/oauth/token', handler: oauth.postToken },
+  { method: 'OPTIONS', path: '/api/oauth/*', handler: oauth.oauthPreflight },
   { method: 'GET', path: '/api/public', handler: getPublic },
   { method: 'GET', path: '/api/youtube/latest', handler: getLatestVideoRoute },
   { method: 'POST', path: '/api/suggestions', handler: postSuggestion },
@@ -97,16 +113,33 @@ function errorResponse(error: unknown): Response {
   return jsonResponse(status, { error: code, message, fields }, NO_STORE);
 }
 
+/** Maps the RFC 9728 / RFC 8414 discovery paths (served through next.config rewrites) to the API. */
+function apiPathOf(pathname: string): string {
+  if (
+    pathname === '/.well-known/oauth-protected-resource' ||
+    pathname.startsWith('/.well-known/oauth-protected-resource/')
+  ) {
+    return '/api/oauth/metadata/protected-resource';
+  }
+  if (
+    pathname === '/.well-known/oauth-authorization-server' ||
+    pathname.startsWith('/.well-known/oauth-authorization-server/')
+  ) {
+    return '/api/oauth/metadata/authorization-server';
+  }
+  return pathname;
+}
+
 /** Handles any `/api/*` request. Never throws: failures become JSON error responses. */
 export async function handleApi(request: Request): Promise<Response> {
   try {
     const url = new URL(request.url);
-    const segments = url.pathname
+    const segments = apiPathOf(url.pathname)
       .replace(/^\/api\/?/, '')
       .split('/')
       .filter(Boolean)
       .map(decodeURIComponent);
-    if (request.method === 'OPTIONS' && segments[0] !== 'mcp') {
+    if (request.method === 'OPTIONS' && segments[0] !== 'mcp' && segments[0] !== 'oauth') {
       return new Response(null, { status: 204 });
     }
     const found = findRoute(request.method, segments);

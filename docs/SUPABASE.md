@@ -2,13 +2,14 @@
 
 ## Data
 `src/server/db/` is the only file that knows where data lives. Supabase Postgres through its REST API (PostgREST), plain `fetch`, no SDK, no dependencies.
-Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql` (run it once in the Supabase SQL editor).
+Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql` plus the OAuth code table in `supabase/migrations/20261207000000_oauth.sql` (run both once in the Supabase SQL editor).
 
 | Table | Holds |
 |---|---|
 | `hub_items` | opportunities, courses, groups, activities, suggestions: ONE ROW PER ITEM (`collection`, `id`, mirrored `published`/`sort_order`, full item in `data` jsonb = the shape in `src/shared/schema/`). New schema fields need no migration |
 | `hub_settings` | single row `main` (links, announcement, youtube, ai) |
 | `hub_ai_tokens` / `hub_ai_proposals` / `hub_ai_audit` | MCP tokens (SHA-256 only), approval queue, audit log |
+| `hub_oauth_codes` | one-time OAuth authorization codes for MCP (SHA-256 + expiry, `20261207000000_oauth.sql`) |
 | `hub_rate_limits` + `hub_rate_limit()` | atomic rate limiting (login, suggestions, MCP) |
 | `hub_public_bundle()` | the whole public site in ONE round trip |
 

@@ -15,6 +15,7 @@ const COLUMNS: Record<string, string[]> = {
   hub_ai_tokens: ['id', 'hash', 'created_at', 'data'],
   hub_ai_proposals: ['id', 'status', 'created_at', 'data'],
   hub_ai_audit: ['id', 't', 'data'],
+  hub_oauth_codes: ['hash', 'expires_at', 'created_at'],
 };
 const PRIMARY_KEYS: Record<string, string[]> = {
   hub_items: ['collection', 'id'],
@@ -22,6 +23,7 @@ const PRIMARY_KEYS: Record<string, string[]> = {
   hub_ai_tokens: ['id'],
   hub_ai_proposals: ['id'],
   hub_ai_audit: ['id'],
+  hub_oauth_codes: ['hash'],
 };
 const RESERVED_PARAMS = ['select', 'order', 'limit', 'offset', 'on_conflict'];
 

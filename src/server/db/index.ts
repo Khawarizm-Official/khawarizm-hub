@@ -168,6 +168,32 @@ const proposals = {
   },
 };
 
+/* ---- OAuth authorization codes: hashed, one-time and short lived ---- */
+
+const oauthCodes = {
+  async put(hash: string, expiresAt: number): Promise<void> {
+    await driver.upsert(
+      'hub_oauth_codes',
+      { hash, expires_at: expiresAt, created_at: iso() },
+      'hash',
+    );
+    // Cheap, probabilistic cleanup so expired rows do not pile up.
+    if (Math.random() < 0.05) {
+      try {
+        await driver.delete('hub_oauth_codes', { lt: { expires_at: Date.now() } });
+      } catch {
+        // Cleanup is best effort; an expired row can never be exchanged.
+      }
+    }
+  },
+  /** Atomically claims a code: `true` only for the first exchange and only while unexpired. */
+  async consume(hash: string): Promise<boolean> {
+    const removed = await driver.delete('hub_oauth_codes', { eq: { hash } });
+    const row = removed[0];
+    return !!row && Number(row.expires_at) > Date.now();
+  },
+};
+
 const audit = {
   async add(entry: AuditEntry): Promise<void> {
     await driver.insert('hub_ai_audit', { t: entry.t || iso(), data: entry });
@@ -278,6 +304,7 @@ export const db = {
   tokens,
   proposals,
   audit,
+  oauthCodes,
   rateLimit,
   publicBundle,
   collectionCounts,

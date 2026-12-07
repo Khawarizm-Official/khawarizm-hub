@@ -2,6 +2,7 @@
    Run: bun run test:api   (no network needed; live YouTube fetch is not covered) */
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -539,6 +540,138 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       overview.collections.opportunities.published,
       list.filter((item) => item.published).length,
     );
+  });
+  await ok('oauth: discovery, dynamic registration and PKCE code exchange', async () => {
+    const meta = (await call('GET', '/oauth/metadata/authorization-server')).j;
+    assert.equal(meta.token_endpoint, BASE + '/api/oauth/token');
+    assert.deepEqual(meta.code_challenge_methods_supported, ['S256']);
+    const resource = (await call('GET', '/oauth/metadata/protected-resource')).j;
+    assert.equal(resource.resource, BASE + '/api/mcp');
+    assert.equal(
+      (await call('POST', '/oauth/register', { redirect_uris: ['http://evil.example/cb'] })).s,
+      400,
+    );
+    const reg = await call('POST', '/oauth/register', {
+      client_name: 'Test MCP client',
+      redirect_uris: ['https://client.example/cb'],
+    });
+    assert.equal(reg.s, 201);
+    const clientId = reg.j.client_id as string;
+    assert.ok(clientId);
+
+    const verifier = 'test-verifier-' + 'v'.repeat(43);
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const redirectUri = 'https://client.example/cb';
+    const authorize = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      state: 'state-1',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      scope: 'mcp',
+      preset: 'drafts',
+      expires_days: '7',
+      consent: 'allow',
+    });
+    // Without an admin session the request is bounced to the consent page (login required).
+    const anon = await fetch(BASE + '/api/oauth/authorize', {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: authorize,
+    });
+    assert.equal(anon.status, 302);
+    assert.match(anon.headers.get('location') || '', /^\/oauth\/authorize\?/);
+
+    const consent = await fetch(BASE + '/api/oauth/authorize', {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+      body: authorize,
+    });
+    assert.equal(consent.status, 302);
+    const back = new URL(consent.headers.get('location') || '');
+    assert.equal(back.origin, 'https://client.example');
+    assert.equal(back.searchParams.get('state'), 'state-1');
+    const code = back.searchParams.get('code') || '';
+    assert.ok(code);
+
+    const exchange = (secret: string) =>
+      fetch(BASE + '/api/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          code_verifier: secret,
+        }),
+      });
+    assert.equal((await exchange('wrong-verifier-' + 'w'.repeat(43))).status, 400);
+    const tokenResponse = await fetch(BASE + '/api/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+      }),
+    });
+    // The wrong verifier consumed the one-time code, so even the right one must fail now.
+    assert.equal(tokenResponse.status, 400);
+    assert.equal(((await tokenResponse.json()) as Json).error, 'invalid_grant');
+  });
+  await ok('oauth: a fresh code yields a normal, revocable MCP token', async () => {
+    const reg = await call('POST', '/oauth/register', {
+      client_name: 'Second client',
+      redirect_uris: ['https://client.example/cb'],
+    });
+    const verifier = 'second-verifier-' + 's'.repeat(43);
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const authorize = new URLSearchParams({
+      response_type: 'code',
+      client_id: reg.j.client_id,
+      redirect_uri: 'https://client.example/cb',
+      state: 'state-2',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      scope: 'mcp',
+      consent: 'allow',
+    });
+    const consent = await fetch(BASE + '/api/oauth/authorize', {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+      body: authorize,
+    });
+    const code = new URL(consent.headers.get('location') || '').searchParams.get('code') || '';
+    const tokenResponse = await fetch(BASE + '/api/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        client_id: reg.j.client_id,
+        redirect_uri: 'https://client.example/cb',
+        code_verifier: verifier,
+      }),
+    });
+    assert.equal(tokenResponse.status, 200);
+    const grant = (await tokenResponse.json()) as Json;
+    assert.ok(String(grant.access_token).startsWith('hubmcp_'));
+    assert.equal(grant.token_type, 'Bearer');
+    assert.equal((await rpc(grant.access_token, 'ping')).s, 200);
+    const tokens = (await call('GET', '/admin/ai/tokens')).j.items as Json[];
+    const oauthToken = tokens.find((item) => item.name === 'OAuth · Second client');
+    assert.ok(oauthToken && oauthToken.active);
+    assert.ok(!JSON.stringify(oauthToken).includes(grant.access_token));
+    // Revoking it in /admin also ends OAuth access.
+    assert.equal((await call('DELETE', '/admin/ai/tokens/' + oauthToken.id)).s, 200);
+    assert.equal((await rpc(grant.access_token, 'ping')).s, 401);
   });
   await ok('mcp: failed logins are rate limited (20 per minute per IP)', async () => {
     let last = 0;

@@ -1,7 +1,7 @@
 # Hub MCP: letting an AI add and manage content, with permissions you control
 
 **Endpoint:** `POST https://khawarizmhub.vercel.app/api/mcp` (MCP Streamable HTTP, stateless, JSON responses; protocol versions 2025-06-18 / 2025-03-26 / 2024-11-05).
-**Auth:** `Authorization: Bearer hubmcp_...` (a token you create in **/admin → الذكاء الاصطناعي**). Tokens are shown once and stored only as a SHA-256 hash.
+**Auth:** `Authorization: Bearer hubmcp_...` (a token you create in **/admin → الذكاء الاصطناعي**, or one created by an OAuth connection — see below). Tokens are shown once and stored only as a SHA-256 hash.
 **Kill switch:** /admin → الذكاء الاصطناعي → "تشغيل وصول الـ AI". Off by default. When off, every token is rejected (HTTP 503).
 
 ## How control works (the permission matrix, per token)
@@ -36,7 +36,21 @@ A new field or content type added to the schema appears in the tools automatical
 - Claude Code: `claude mcp add --transport http khawarizm-hub https://khawarizmhub.vercel.app/api/mcp --header "Authorization: Bearer <token>"`
 - Clients that read a JSON config (Claude Desktop, Cursor...) through `mcp-remote`: `{"mcpServers":{"khawarizm-hub":{"command":"npx","args":["-y","mcp-remote","https://khawarizmhub.vercel.app/api/mcp","--header","Authorization: Bearer <token>"]}}}` (check your client's docs for header syntax).
 - Clients that only accept a URL (no headers): set the env var `MCP_ALLOW_URL_TOKEN=1` and use `.../api/mcp?token=<token>`. **Less safe** (URLs end up in logs): use a narrow, expiring token. Off by default.
-- OAuth (needed by some hosted connectors) is not implemented.
+- Hosted connectors that support OAuth: paste the MCP URL and approve the connection in the browser (next section).
+
+## OAuth (for hosted connectors and apps that cannot send a header)
+The MCP server is a standard **OAuth 2.1 protected resource** with authorization-code + **PKCE (S256)**. There is no client secret and no client database: **dynamic client registration** (RFC 7591) signs the `client_id` itself. The admin still owns every connection: the consent page asks for the **same `ADMIN_USERNAME` / `ADMIN_PASSWORD` as `/admin`** (unless that browser already has an admin session), then shows exactly which app is asking and lets the admin choose the presets and lifetime.
+
+Flow, end to end:
+1. `GET /.well-known/oauth-protected-resource` → the resource is `/api/mcp` and the authorization server is this site.
+2. `GET /.well-known/oauth-authorization-server` → endpoints: `/oauth/authorize` (page), `/api/oauth/register`, `/api/oauth/token`; only `code` + `S256` are advertised.
+3. `POST /api/oauth/register` with `{ redirect_uris, client_name }` → a signed `client_id`. Redirect URIs must be https, loopback http (`localhost`/`127.0.0.1`) or a safe custom app scheme; fragments are rejected. Rate limited (20/hour/IP).
+4. The browser opens `/oauth/authorize?...&code_challenge=...`. Without an admin session it asks for the admin username/password first (login rate limit `8 / 15 min / IP`, 600 ms delay on failure). The consent screen offers **drafts only (recommended)**, **everything needs my approval**, or **read only** — never full control — and 7 / 30 / 90 days.
+5. Approving redirects back with a one-time `code` (10 min, stored only as a SHA-256 hash, deleted on first exchange, also invalidated by a failed PKCE check).
+6. `POST /api/oauth/token` with `grant_type=authorization_code`, `code`, `client_id`, `redirect_uri`, `code_verifier` → `{ access_token, token_type: "Bearer", expires_in, scope: "mcp" }`.
+7. `access_token` **is a normal `hubmcp_...` token**: it appears in /admin → الذكاء الاصطناعي with the name `OAuth · <client>`, uses the same permission matrix, quota and audit log, and can be paused or deleted there at any moment. No refresh token is issued: after the chosen lifetime the client asks the admin again.
+
+The authorization code table is `hub_oauth_codes` (`supabase/migrations/20261207000000_oauth.sql`, safe to re-run). Without Supabase it lives in the same local/ephemeral store as everything else. `SESSION_SECRET` signs client ids and codes, so rotating it invalidates pending OAuth codes and existing sessions (already-issued `hubmcp_` tokens keep working).
 
 ## Suggested workflow for "AI adds the opportunities"
 1. Create a token with the **drafts only** preset, limit 20 writes/day, expiry in ~1 month.
@@ -44,9 +58,9 @@ A new field or content type added to the schema appears in the tools automatical
 3. You open the Opportunities list, review the drafts, and press نشر. When you trust it, switch the preset to *publish needs approval* and later to *publish allowed*.
 
 ## Limits and honest notes
-- Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth.
+- Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth refresh tokens.
 - Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
-- Tested here with a JSON-RPC integration suite (22 tests including approval flow, quotas, expiry, kill switch) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+- Tested here with a JSON-RPC integration suite (33 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation) and a browser run of the admin; not tested with a real AI client or a hosted connector.
 
 
 ## Production notes (Dec 2026)
@@ -54,4 +68,4 @@ A new field or content type added to the schema appears in the tools automatical
 - Browser-based clients: set `MCP_ALLOWED_ORIGINS` (comma separated). Same-origin and server-to-server calls need nothing. A preflight from any other origin gets no CORS headers.
 - Wrong tokens are limited to 20 per minute per IP (429 + `Retry-After`).
 - Tools carry `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so clients can ask you before destructive calls.
-- OAuth is still NOT implemented. A client that cannot send an `Authorization: Bearer` header can use `MCP_ALLOW_URL_TOKEN=1` and `?token=`; treat that URL as a secret (it can end up in logs).
+- OAuth 2.1 is implemented (PKCE + dynamic registration + admin consent). The 401 response includes `WWW-Authenticate: Bearer ... resource_metadata="…/.well-known/oauth-protected-resource"` so OAuth-capable clients discover it automatically. Clients that cannot send an `Authorization: Bearer` header may still use the legacy `MCP_ALLOW_URL_TOKEN=1` + `?token=` path; treat that URL as a secret (it can end up in logs).

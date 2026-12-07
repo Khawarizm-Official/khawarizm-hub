@@ -11,6 +11,7 @@ import { formatShortDate } from '../lib/format';
 import { relativeDays } from '../lib/native-input';
 import { useAdmin } from '../use-admin';
 import { CollectionEditor } from './CollectionEditor.client';
+import { CollectionViewer } from './CollectionViewer.client';
 
 const MAX_TITLE_LENGTH = 90;
 const OPEN_NEW_DELAY_MS = 150;
@@ -214,7 +215,23 @@ export function CollectionView({ name, startWithNew }: CollectionViewProps) {
   }, [reload]);
 
   const openEditor = useCallback(
-    (item?: AdminItem) =>
+    (item?: AdminItem) => {
+      // Read-only collections (the suggestion inbox) open a viewer: nothing the visitor wrote
+      // may be edited, only its status can move forward.
+      if (definition.noCreate) {
+        if (!item) return;
+        openDrawer(
+          <CollectionViewer
+            name={name}
+            item={item}
+            onChanged={() => {
+              setItems(api.peekItems(name));
+              reload().then(refreshBadges);
+            }}
+          />,
+        );
+        return;
+      }
       openDrawer(
         <CollectionEditor
           name={name}
@@ -226,8 +243,9 @@ export function CollectionView({ name, startWithNew }: CollectionViewProps) {
           }}
           onSaveAndNew={() => openEditor()}
         />,
-      ),
-    [api, name, openDrawer, reload, refreshBadges],
+      );
+    },
+    [api, definition.noCreate, name, openDrawer, reload, refreshBadges],
   );
 
   useEffect(() => {

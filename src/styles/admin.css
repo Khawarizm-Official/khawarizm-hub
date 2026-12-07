@@ -24,6 +24,69 @@
   padding: 3px;
   margin-bottom: 14px;
 }
+
+/* ---- OAuth consent: an MCP client asks the admin to connect ---- */
+.oauth__card {
+  width: min(500px, 100%);
+}
+.oauth__icon {
+  margin-bottom: 14px;
+}
+.oauth__eyebrow {
+  margin: 0 0 2px;
+  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+}
+.oauth__title {
+  margin: 0 0 10px;
+  word-break: break-word;
+}
+.oauth__meta {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 2px dashed var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.65);
+}
+.oauth__meta > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.oauth__meta dt {
+  color: var(--ink-soft);
+  font: 600 var(--fs-small) / var(--lh-small) var(--font-ui);
+}
+.oauth__meta dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+  word-break: break-word;
+}
+.oauth__who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--ink-soft);
+  font: 600 var(--fs-small) / var(--lh-small) var(--font-ui);
+}
+.oauth__form {
+  margin-top: 4px;
+}
+.oauth__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.oauth__actions .btn {
+  flex: 1 1 150px;
+}
 .err {
   color: #c92a2a;
   font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
@@ -192,6 +255,7 @@
   position: fixed;
   inset: 0;
   background: rgba(11, 31, 68, 0.45);
+  backdrop-filter: blur(2px);
   z-index: 30;
 }
 .drawer {
@@ -650,11 +714,22 @@ fieldset.field > legend,
   transform: translateX(-18px);
 }
 
-/* ---- drawer ---- */
+/* ---- drawer: a floating hand-drawn card that slides in from the inline-start side ---- */
 .drawer {
-  width: min(780px, 100%);
+  width: min(820px, calc(100vw - 2 * clamp(12px, 3vw, 32px)));
+  inset-block: clamp(12px, 3vh, 28px);
+  inset-inline-start: clamp(12px, 3vw, 32px);
   padding: 0;
-  animation: drawer-in 0.28s var(--ease) both;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow:
+    var(--shadow-x) var(--shadow-y) 0 var(--ink),
+    0 24px 60px rgba(11, 31, 68, 0.18);
+  overscroll-behavior: contain;
+  animation: drawer-in 0.3s var(--ease) both;
+}
+.drawer__body {
+  scrollbar-gutter: stable;
 }
 .drawer > * {
   padding-inline: 28px;
@@ -691,6 +766,54 @@ fieldset.field > legend,
   color: var(--ink-soft);
   font: 600 13px/20px var(--font-ui);
 }
+
+/* ---- read-only viewer (suggestion inbox) ---- */
+.viewer__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.viewer__block {
+  margin-bottom: 20px;
+}
+.viewer__label {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font: 700 13px/20px var(--font-ui);
+  letter-spacing: 0.02em;
+}
+.viewer__text {
+  margin: 0;
+  padding: 20px 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 400 17px/32px var(--font-body);
+  background: var(--white);
+  border: 2px dashed var(--line-soft);
+  border-radius: 14px 11px 16px 10px;
+}
+.viewer__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 2px;
+  border-bottom: 2px dashed var(--line-soft);
+  margin-bottom: 10px;
+}
+.viewer__meta .viewer__label {
+  margin: 0;
+}
+.viewer__value {
+  font-weight: 700;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.viewer__status {
+  margin-top: 22px;
+}
 .dot {
   width: 10px;
   height: 10px;
@@ -719,7 +842,7 @@ fieldset.field > legend,
 }
 @keyframes drawer-in {
   from {
-    transform: translateX(40px);
+    transform: translateX(34px);
     opacity: 0.4;
   }
 }
@@ -873,6 +996,12 @@ fieldset.field > legend,
 @media (max-width: 620px) {
   .fgrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .drawer {
+    inset: 8px;
+    width: auto;
+    border-radius: 14px;
+    box-shadow: -3px 3px 0 var(--ink);
   }
   .drawer > * {
     padding-inline: 16px;

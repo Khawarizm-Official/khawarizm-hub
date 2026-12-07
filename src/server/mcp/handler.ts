@@ -12,6 +12,7 @@ import type { AiToken } from '@/server/ai';
 import { env } from '@/server/config/env';
 import * as content from '@/server/content/content-service';
 import { db } from '@/server/db';
+import { originOf } from '@/server/oauth';
 import type { ToolContext } from './collection-tools';
 import { executeTool } from './execute';
 import {
@@ -218,8 +219,12 @@ async function handleMcpRequest(request: Request): Promise<Response> {
     );
     if (!allowed)
       return httpError(429, MCP_SERVER_ERROR, 'Too many requests', { 'Retry-After': '60' });
+    // Point OAuth-capable clients at the discovery document (RFC 9728 / MCP auth).
     return httpError(401, MCP_UNAUTHORIZED, 'Unauthorized', {
-      'WWW-Authenticate': 'Bearer realm="khawarizm-hub"',
+      'WWW-Authenticate':
+        'Bearer realm="khawarizm-hub", resource_metadata="' +
+        originOf(request) +
+        '/.well-known/oauth-protected-resource"',
     });
   }
   const allowed = await db.rateLimit(

@@ -4,7 +4,7 @@ import { env } from '@/server/config/env';
 
 /* Username + password from env. Session = HMAC-signed HttpOnly cookie. No email login. */
 
-const COOKIE_NAME = 'hub_admin';
+export const COOKIE_NAME = 'hub_admin';
 const SESSION_TTL_HOURS = 12;
 const SESSION_MAX_AGE_SECONDS = SESSION_TTL_HOURS * 3600;
 const MIN_SECRET_LENGTH = 16;
@@ -62,15 +62,20 @@ export function login(username: string, password: string): string | null {
     : null;
 }
 
-/** The current session, or `null` when there is none or auth is not configured. */
-export function getSession(request: Request) {
+/** Verifies a raw cookie value. Used by the OAuth consent page, which reads cookies directly. */
+export function getSessionFromToken(token: string | undefined) {
   let config: AuthConfig;
   try {
     config = getAuthConfig();
   } catch {
     return null;
   }
-  return verify(parseCookies(request)[COOKIE_NAME], config.secret);
+  return verify(token, config.secret);
+}
+
+/** The current session, or `null` when there is none or auth is not configured. */
+export function getSession(request: Request) {
+  return getSessionFromToken(parseCookies(request)[COOKIE_NAME]);
 }
 
 /** The Set-Cookie header value that starts (or, with `clear`, ends) a session. */
