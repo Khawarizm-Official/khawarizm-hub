@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Almarai, Cairo, IBM_Plex_Mono, Readex_Pro } from 'next/font/google';
 import localFont from 'next/font/local';
+import { Analytics } from '@vercel/analytics/next';
 import { defaultDescription, defaultTitle, siteConfig } from '@/shared/config/site';
 import { cssVars } from '@/shared/lib/css-vars';
 import { SvgDefs } from '@/shared/ui/SvgDefs';
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <SvgDefs />
         {children}
+        <Analytics />
       </body>
     </html>
   );
