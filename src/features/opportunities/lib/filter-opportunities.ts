@@ -13,6 +13,45 @@ export interface OpportunityFilters {
 
 export const EMPTY_FILTERS: OpportunityFilters = { type: ALL, status: ALL, country: ALL, q: '' };
 
+/** Lowercase + Arabic normalization, so "أعمال تطوعية" and "اعمال تطوعيه" match. */
+export function normalizeSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\u0640\u064b-\u0652]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function searchableText(opportunity: Opportunity): string {
+  return [
+    opportunity.title,
+    opportunity.org,
+    opportunity.summary,
+    opportunity.notes,
+    ...(opportunity.eligibility || []),
+    ...(opportunity.benefits || []),
+    ...(opportunity.steps || []),
+  ].join(' ');
+}
+
+/**
+ * A query matches the visible text of an opportunity OR one of its category's synonyms
+ * (`volunteering`, `فرص تطوع`, ...). Category matching never changes an item's `type`.
+ */
+export function matchesSearch(opportunity: Opportunity, query: string): boolean {
+  const needle = normalizeSearchText(query);
+  if (!needle) return true;
+  if (normalizeSearchText(searchableText(opportunity)).includes(needle)) return true;
+  const style = taxonomy.types[opportunity.type];
+  if (!style) return false;
+  return normalizeSearchText([style.label, style.labelEn, ...style.keywords].join(' ')).includes(
+    needle,
+  );
+}
+
 /** Applies the filters (and an optional maximum count) to a list of opportunities. */
 export function filterOpportunities(
   opportunities: Opportunity[],
@@ -24,7 +63,7 @@ export function filterOpportunities(
       (filters.type === ALL || opportunity.type === filters.type) &&
       (filters.status === ALL || opportunity.status === filters.status) &&
       (filters.country === ALL || opportunity.country === filters.country) &&
-      (!filters.q || ((opportunity.title || '') + (opportunity.org || '')).indexOf(filters.q) > -1),
+      matchesSearch(opportunity, filters.q),
   );
   return limit ? matches.slice(0, limit) : matches;
 }

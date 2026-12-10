@@ -1,7 +1,7 @@
 /** Domain types for every entity the hub stores. `src/shared/schema` mirrors these shapes. */
 
 export type OpportunityType =
-  'grant' | 'competition' | 'course' | 'workshop' | 'internship' | 'job';
+  'grant' | 'competition' | 'course' | 'workshop' | 'internship' | 'job' | 'volunteering';
 export type OpportunityStatus = 'open' | 'soon' | 'ended';
 /** `date` = a confirmed deadline; the rest explain why there is no usable date. */
 export type DeadlineStatus = 'date' | 'not_announced' | 'unknown' | 'rolling' | 'none';

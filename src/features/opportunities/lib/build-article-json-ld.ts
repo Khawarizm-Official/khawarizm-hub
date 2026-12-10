@@ -1,4 +1,6 @@
+import { opportunityCategoryPath } from '@/shared/config/categories';
 import { siteConfig } from '@/shared/config/site';
+import { taxonomy } from '@/shared/schema';
 import { buildBreadcrumbJsonLd, buildOrganizationRef, type JsonLdData } from '@/shared/seo/json-ld';
 import type { Opportunity } from '@/shared/types/domain';
 
@@ -9,9 +11,18 @@ export function opportunityUrl(opportunity: Opportunity): string {
 }
 
 export function buildOpportunityBreadcrumb(opportunity: Opportunity): JsonLdData {
+  const style = taxonomy.types[opportunity.type];
   return buildBreadcrumbJsonLd([
     { name: 'الرئيسية', url: siteConfig.url + '/' },
     { name: 'الفرص', url: siteConfig.url + '/opportunities' },
+    ...(style
+      ? [
+          {
+            name: style.label,
+            url: siteConfig.url + opportunityCategoryPath(opportunity.type),
+          },
+        ]
+      : []),
     { name: opportunity.title, url: opportunityUrl(opportunity) },
   ]);
 }

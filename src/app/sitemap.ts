@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
 import { getPublicData } from '@/server/content/public-data';
+import { opportunityCategoryPaths } from '@/shared/config/categories';
 import { sitePages } from '@/shared/config/pages';
 import { siteConfig } from '@/shared/config/site';
 
 export const revalidate = 3600;
 
 const OPPORTUNITY_PRIORITY = 0.7;
+const CATEGORY_PRIORITY = 0.65;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const data = await getPublicData();
@@ -21,6 +23,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ]
       : [],
   );
+  const categories: MetadataRoute.Sitemap = opportunityCategoryPaths.map(({ path }) => ({
+    url: siteConfig.url + path,
+    lastModified: new Date(),
+    changeFrequency: 'weekly',
+    priority: CATEGORY_PRIORITY,
+  }));
   const opportunities: MetadataRoute.Sitemap = data.opportunities.map((opportunity) => {
     const updated = opportunity.updatedAt ? new Date(opportunity.updatedAt) : null;
     return {
@@ -30,5 +38,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: OPPORTUNITY_PRIORITY,
     };
   });
-  return [...pages, ...opportunities];
+  return [...pages, ...categories, ...opportunities];
 }

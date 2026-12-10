@@ -5,7 +5,7 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 
 | Area | What you can change | Where it shows | Status |
 |---|---|---|---|
-| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة/تدريب/وظيفة), status, country, funding, org, deadline + deadline status, summary, notes, eligibility[], benefits[], steps[], official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters), details page, related list | **Live** |
+| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة/تدريب/وظيفة/تطوع), status, country, funding, org, deadline + deadline status, summary, notes, eligibility[], benefits[], steps[], official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters + category links), `/opportunities/type/<category>` (one page per category), details page, related list | **Live** |
 | **Deadline status** | separate from the date: موعد محدد / غير معلن / غير معروف / تقديم مستمر / بدون موعد. Missing or unknown deadlines are never shown as expired | cards, details, admin | **Live** |
 | Opportunity auto-status | an "open" opportunity whose **confirmed** deadline passed is shown as "انتهت" automatically | all lists | **Live** |
 | **Courses** | title, status (قريبًا/متاح), level, duration, description, link, order, published | `/courses` | **Live** |
@@ -27,3 +27,29 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 | **AI/MCP access** | tokens with per-content-type permissions, approval queue, audit log, kill switch (`docs/MCP.md`) | /admin → الذكاء الاصطناعي | **Live** |
 
 Rules for any new editable thing: add it to `src/shared/schema/` (field, label, type, limits), add the public rendering (component), and extend `scripts/test-api.ts`.
+
+## Volunteering (تطوع)
+
+`volunteering` is one of the opportunity categories in `src/shared/schema/taxonomy.ts` (label `تطوع`, English `Volunteering`,
+icon `heart`, teal chip, search synonyms such as `فرص تطوع` / `volunteer opportunities`). It has no extra database table:
+it is stored in the same `opportunities` collection and validated by the same schema.
+
+There are **no volunteering-only fields**, because one schema drives every category (admin form, validation and the AI
+tools). Map the announcement to the shared fields instead:
+
+| Announcement detail | Field |
+|---|---|
+| Volunteer organization / team | `org` |
+| Volunteer role | `title` |
+| Location / remote / on-site / hybrid | `country` (+ `summary` for hybrid/remote details) |
+| Time commitment, duration, start date, certificate | `summary` and/or `notes` |
+| Eligibility requirements, required skills | `eligibility[]` |
+| Benefits and recognition | `benefits[]` |
+| Application method | `steps[]` |
+| Application deadline | `deadline` + `deadlineStatus` |
+| Official application URL | `applyUrl` |
+
+Never force a volunteering announcement into `job`, `internship`, `workshop` or `course`. To find records that were
+classified before this category existed, run `npm run report:volunteering` (read-only); it reports candidates and
+changes nothing. Reclassify by hand in /admin only when the source is clearly volunteering.
+

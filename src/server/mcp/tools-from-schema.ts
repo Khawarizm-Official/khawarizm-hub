@@ -273,6 +273,7 @@ export function describeSchema(permissions: TokenPermissions) {
     collections: described,
     taxonomy: {
       types: Object.fromEntries(Object.entries(taxonomy.types).map(([k, v]) => [k, v.label])),
+      typesEn: Object.fromEntries(Object.entries(taxonomy.types).map(([k, v]) => [k, v.labelEn])),
       statuses: taxonomy.statuses,
       deadlineStatuses: taxonomy.deadlineStatuses,
       countries: taxonomy.countries,

@@ -22,7 +22,7 @@ Rules enforced by the server (not by the AI's good behavior):
 - `tools/list` only shows tools the token may use, and every `tools/call` re-checks permissions.
 - Publishing: with `publish = deny`, a create/update that asks for `published: true` is saved as a **draft** and the AI is told so. With `approval`, the item is saved as a draft and a *publish proposal* is queued.
 - Denied fields are rejected with a clear error. Unknown fields are ignored and reported.
-- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs. Opportunity types and deadline statuses come from the same taxonomy (`grant`, `competition`, `course`, `workshop`, `internship`, `job`; deadline status `date`, `not_announced`, `unknown`, `rolling`, `none`).
+- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs. Opportunity types and deadline statuses come from the same taxonomy (`grant`, `competition`, `course`, `workshop`, `internship`, `job`, `volunteering`; deadline status `date`, `not_announced`, `unknown`, `rolling`, `none`). `get_schema` returns Arabic labels in `taxonomy.types` and English names in `taxonomy.typesEn`; `volunteering` means unpaid community-service roles and must not be forced into job/internship/workshop (see the classification rule in `SERVER_INSTRUCTIONS`).
 - The AI is told never to guess a deadline: without a confirmed date it must set `deadlineStatus` and leave `deadline` empty. `notes` records missing or unclear source information.
 - Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
 

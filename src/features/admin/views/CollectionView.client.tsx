@@ -207,10 +207,13 @@ export function CollectionView({ name, startWithNew }: CollectionViewProps) {
   const { api, toast, handleError, refreshBadges, openDrawer, confirm } = useAdmin();
   const definition = collections[name];
   const published = hasPublishedField(definition);
+  // Collections with a `type` field (opportunities) can be filtered by category.
+  const typeField = definition.fields.find((field) => field.key === 'type');
   // The last list is shown immediately (if we have it) and refreshed in the background.
   const [items, setItems] = useState<AdminItem[] | null>(() => api.peekItems(name));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
   const [sort, setSort] = useState<SortKey>('newest');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const searchRef = useRef<HTMLInputElement>(null);
@@ -294,6 +297,7 @@ export function CollectionView({ name, startWithNew }: CollectionViewProps) {
     const list = (items || []).filter(
       (item) =>
         matchesFilter(item, filter, published) &&
+        (typeFilter === 'all' || !typeField || item.type === typeFilter) &&
         (!query || JSON.stringify(item).toLowerCase().includes(query)),
     );
     if (sort === 'title') {
@@ -305,7 +309,7 @@ export function CollectionView({ name, startWithNew }: CollectionViewProps) {
       );
     } else if (sort === 'oldest') list.reverse();
     return list;
-  }, [items, filter, published, query, sort, definition.titleField]);
+  }, [items, filter, published, query, sort, typeFilter, typeField, definition.titleField]);
 
   const patchLocal = (id: string, patch: Partial<AdminItem>) =>
     setItems((list) => (list || []).map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -440,6 +444,23 @@ export function CollectionView({ name, startWithNew }: CollectionViewProps) {
             ))}
           </select>
         </label>
+        {typeField ? (
+          <label className="sort">
+            <span className="muted t-small">النوع</span>
+            <select
+              className="input input--sm"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+            >
+              <option value="all">الكل</option>
+              {Object.entries(typeField.options || {}).map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
       <div className="choice" id="flt" role="radiogroup" aria-label="فلتر">
         {filterChoices(definition).map(([value, label]) => (

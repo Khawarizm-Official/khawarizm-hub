@@ -35,7 +35,8 @@ Environment variables (`.env.example`): `ADMIN_USERNAME`, `ADMIN_PASSWORD`,
 | Route | Page |
 |---|---|
 | `/` | Hero, latest video, how it works, latest opportunities, services, community CTA |
-| `/opportunities` | Search + filters (type, status, country, query) |
+| `/opportunities` | Search + filters (type, status, country, query) + category links |
+| `/opportunities/type/[type]` | One indexable page per category (e.g. `/opportunities/type/volunteering`) |
 | `/opportunities/[id]` | Opportunity details, related opportunities, official apply link |
 | `/community` | Groups, activities, suggestion form (`#groups`, `#suggest`) |
 | `/courses` | "Coming soon" + how to follow a course |

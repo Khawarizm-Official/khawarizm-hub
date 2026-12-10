@@ -5,10 +5,10 @@
    Usage:  bun run migrate [--file .data/store.json] [--dry] [--allow-local]
    Re-running is safe (upserts by id). */
 import fs from 'node:fs';
-import path from 'node:path';
 import type { AiToken, AuditEntry, Proposal } from '@/server/ai/types';
 import type { StoredItem } from '@/server/db/types';
 import type { CollectionName } from '@/shared/types/domain';
+import { loadDotEnv } from './env';
 
 const CONTENT: CollectionName[] = [
   'opportunities',
@@ -25,21 +25,6 @@ const KEYS = CONTENT.map((name) => 'hub:' + name).concat([
 ]);
 
 type OldStore = Record<string, unknown>;
-
-/** The data layer reads the environment when it loads, so .env must be read first. */
-function loadDotEnv(): void {
-  try {
-    const text = fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8');
-    for (const line of text.split(/\r?\n/)) {
-      const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-      if (match && !(match[1] in process.env)) {
-        process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
-      }
-    }
-  } catch {
-    // No .env file: use the real environment.
-  }
-}
 
 async function fromUpstash(): Promise<OldStore> {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;

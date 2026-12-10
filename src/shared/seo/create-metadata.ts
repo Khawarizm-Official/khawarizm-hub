@@ -6,13 +6,21 @@ interface PageMetadataInput {
   description: string;
   /** Canonical path, e.g. `/courses`. */
   path: string;
+  /** Optional extra search terms (Arabic + English). */
+  keywords?: string[];
 }
 
 /** `<head>` metadata of a regular public page (title template, canonical, Open Graph). */
-export function createPageMetadata({ title, description, path }: PageMetadataInput): Metadata {
+export function createPageMetadata({
+  title,
+  description,
+  path,
+  keywords,
+}: PageMetadataInput): Metadata {
   return {
     title,
     description,
+    ...(keywords?.length ? { keywords } : {}),
     alternates: { canonical: path },
     openGraph: {
       title: `${title} | ${siteConfig.name}`,

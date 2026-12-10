@@ -208,6 +208,52 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.equal((await call('DELETE', '/admin/opportunities/' + internship.j.id)).s, 200);
     assert.equal((await call('DELETE', '/admin/opportunities/' + job.j.id)).s, 200);
   });
+  await ok(
+    'opportunities: volunteering is an independent category (create/publish/edit/delete)',
+    async () => {
+      const created = await call('POST', '/admin/opportunities', {
+        title: 'فرصة تطوع اختبار',
+        type: 'volunteering',
+        org: 'جمعية اختبار',
+        summary: 'خدمة مجتمعية وتنظيم فعالية.',
+        deadlineStatus: 'rolling',
+        applyUrl: 'https://example.com/volunteer',
+      });
+      assert.equal(created.s, 201);
+      assert.equal(created.j.type, 'volunteering');
+      assert.equal(created.j.published, false);
+
+      // Visible in the public bundle only once published, with the same category.
+      assert.equal(
+        (await call('GET', '/public')).j.opportunities.some(
+          (item: Json) => item.type === 'volunteering',
+        ),
+        false,
+      );
+      assert.equal(
+        (await call('PUT', '/admin/opportunities/' + created.j.id, { published: true })).s,
+        200,
+      );
+      const published = (await call('GET', '/public')).j.opportunities.find(
+        (item: Json) => item.id === created.j.id,
+      );
+      assert.ok(published);
+      assert.equal(published.type, 'volunteering');
+      assert.equal(published.status, 'open');
+
+      // Editing keeps the category unless it is explicitly changed.
+      const edited = await call('PUT', '/admin/opportunities/' + created.j.id, {
+        title: 'فرصة تطوع معدّلة',
+      });
+      assert.equal(edited.s, 200);
+      assert.equal(edited.j.type, 'volunteering');
+      assert.equal(edited.j.title, 'فرصة تطوع معدّلة');
+
+      await call('PUT', '/admin/opportunities/' + created.j.id, { published: false });
+      assert.equal((await call('DELETE', '/admin/opportunities/' + created.j.id)).s, 200);
+      assert.equal((await call('GET', '/public')).j.opportunities.length, 1);
+    },
+  );
   await ok('suggestions: public create, honeypot, short text, admin list', async () => {
     assert.equal(
       (
@@ -382,6 +428,8 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const typeField = fields.find((field) => field.key === 'type');
     const deadlineField = fields.find((field) => field.key === 'deadlineStatus');
     assert.ok(typeField.options.internship && typeField.options.job);
+    assert.equal(typeField.options.volunteering, 'تطوع');
+    assert.equal(schema.taxonomy.typesEn.volunteering, 'Volunteering');
     assert.deepEqual(Object.keys(deadlineField.options).sort(), [
       'date',
       'none',
@@ -403,6 +451,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
         'workshop',
         'internship',
         'job',
+        'volunteering',
       ]);
       assert.deepEqual(t.inputSchema.properties.deadlineStatus.enum, [
         'date',
@@ -504,6 +553,23 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.equal(got.data.type, 'internship');
     assert.equal(got.data.deadlineStatus, 'unknown');
     assert.equal(got.data.notes, note);
+  });
+  await ok('mcp: create a volunteering opportunity in its own category', async () => {
+    const r = await tool(draftsTok, 'create_opportunity', {
+      title: 'تطوع من الـ AI',
+      type: 'volunteering',
+      org: 'فريق تطوعي',
+      deadlineStatus: 'rolling',
+      applyUrl: 'https://example.com/join',
+    });
+    assert.ok(!r.err, r.text);
+    assert.equal(r.data.item.type, 'volunteering');
+    assert.equal(r.data.item.published, false);
+    const got = await tool(draftsTok, 'get_opportunity', { id: r.data.item.id });
+    assert.equal(got.data.type, 'volunteering');
+    // The search index sees the category synonym as well.
+    const list = await tool(draftsTok, 'list_opportunities', { q: 'volunteering' });
+    assert.ok(list.data.items.some((item: Json) => item.id === r.data.item.id));
   });
   await ok('mcp: approval mode -> proposal queue; nothing changes until approved', async () => {
     approvalTok = (
