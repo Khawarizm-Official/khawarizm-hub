@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPublicData } from '@/server/content/public-data';
+import { opportunityCategoryPath } from '@/shared/config/categories';
+import { taxonomy } from '@/shared/schema';
 import { JsonLd } from '@/shared/ui/JsonLd';
 import { OpportunityAside } from '../components/OpportunityAside';
 import { OpportunityBody } from '../components/OpportunityBody';
@@ -17,8 +19,11 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
   const data = await getPublicData();
   const opportunity = findOpportunity(data, id);
   if (!opportunity) notFound();
+  const style = taxonomy.types[opportunity.type];
+  // Same category first, then the rest (the array is a filtered copy, so sorting is safe).
   const related = data.opportunities
     .filter((item) => item.id !== opportunity.id)
+    .sort((a, b) => Number(b.type === opportunity.type) - Number(a.type === opportunity.type))
     .slice(0, RELATED_COUNT);
 
   return (
@@ -27,8 +32,14 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
       <JsonLd data={buildOpportunityJsonLd(opportunity)} />
       <section className="container" style={{ paddingTop: 36, paddingBottom: 84 }} id="detail">
         <nav className="crumbs t-small" aria-label="مسار الصفحة">
-          <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link> /{' '}
-          <span>{opportunity.title}</span>
+          <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link>
+          {style ? (
+            <>
+              {' / '}
+              <Link href={opportunityCategoryPath(opportunity.type)}>{style.label}</Link>
+            </>
+          ) : null}{' '}
+          / <span>{opportunity.title}</span>
         </nav>
         <OpportunityHeader opportunity={opportunity} />
         <div className="split split--top">

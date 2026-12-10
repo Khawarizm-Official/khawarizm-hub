@@ -15,8 +15,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:api": "tsx scripts/test-api.ts && TEST_BACKEND=mock tsx scripts/test-api.ts",
+    "test:taxonomy": "tsx scripts/test-taxonomy.ts",
+    "report:volunteering": "tsx scripts/report-volunteering.ts",
     "migrate": "tsx scripts/migrate-to-supabase.ts",
-    "check": "npm run typecheck && npm run lint && npm run test:api"
+    "check": "npm run typecheck && npm run lint && npm run test:taxonomy && npm run test:api"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

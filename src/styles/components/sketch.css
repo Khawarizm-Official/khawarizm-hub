@@ -37,6 +37,9 @@
 .fill-purple {
   --fill: var(--c-purple);
 }
+.fill-teal {
+  --fill: var(--c-teal);
+}
 .fill-gold {
   --fill: var(--gold);
 }
@@ -60,6 +63,9 @@
 }
 .bg-purple {
   background: var(--c-purple);
+}
+.bg-teal {
+  background: var(--c-teal);
 }
 .pad {
   padding: 22px;

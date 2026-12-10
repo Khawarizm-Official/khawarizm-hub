@@ -37,7 +37,8 @@ The Hub is the community front door of Khawarizm (Arabic, RTL, Egyptian-dialect 
 | Route | File | Purpose |
 |---|---|---|
 | `/` | `src/features/home/` (route `src/app/(site)/page.tsx`) | Hero + latest video, how it works (3 steps), latest 3 opportunities, services, community CTA |
-| `/opportunities` | `src/features/opportunities/pages/OpportunitiesPage.tsx` | Search + filters (type, status, country, query) + grid + empty state |
+| `/opportunities` | `src/features/opportunities/pages/OpportunitiesPage.tsx` | Search + filters (type, status, country, query) + category links + grid + empty state |
+| `/opportunities/type/[type]` | `src/features/opportunities/pages/OpportunityCategoryPage.tsx` | One indexable page per category (e.g. `/opportunities/type/volunteering`): intro, breadcrumb, CategoryNav, filtered list |
 | `/opportunities/[id]` | `src/features/opportunities/pages/OpportunityDetailPage.tsx` | Details: summary, eligibility, benefits, how to apply, quick facts, official-link button, related |
 | `/community` | `src/features/community/` | Groups, activities, suggestion form (`#groups`, `#suggest`) |
 | `/courses` | `src/features/courses/` | "Coming soon" + how to learn a course dropped without signing up |
@@ -89,7 +90,7 @@ Rules:
 ```
 Opportunity {
   id: string            // 'opp-1' → URL param today, slug later
-  type: 'grant'|'competition'|'course'|'workshop'|'internship'|'job'
+  type: 'grant'|'competition'|'course'|'workshop'|'internship'|'job'|'volunteering'
   status: 'open'|'soon'|'ended'
   country: 'egypt'|'arab'|'europe'|'online'
   funding: 'free'|...   // 'free' shows the green "مجانية" chip
@@ -103,6 +104,14 @@ Opportunity {
 }
 ```
 Taxonomy (labels) is in `src/shared/schema/taxonomy.ts`. Future AI/MCP writer must emit exactly this shape.
+
+**Categories** (`type`) are `grant`, `competition`, `course`, `workshop`, `internship`, `job`, `volunteering` (تطوع).
+They are a closed list validated by the schema; there is no category table. Adding a category means one entry in
+`taxonomy.ts` (label, `labelEn`, icon, chip colour, search synonyms) — the admin form, validation, MCP enum,
+filters, SEO keywords and category page/sitemap/footer links follow from it. Category pages live at
+`/opportunities/type/<key>` (`build-category-metadata.ts`, copy in `features/opportunities/lib/categories.ts`).
+Never guess a category for an announcement; `scripts/report-volunteering.ts` (read-only) lists likely
+mislabelled volunteering records for manual review.
 
 ## 6b. Admin, API, storage and YouTube (added Dec 2026)
 - **Production URL:** https://khawarizmhub.vercel.app (spelled exactly as the owner gave it; confirm it is not a typo for "hub").

@@ -1,3 +1,4 @@
+import { opportunityCategoryPath } from '@/shared/config/categories';
 import type { LinkKey } from '@/shared/types/domain';
 
 export interface FooterLinkItem {
@@ -16,12 +17,13 @@ export const footerColumns: FooterColumn[] = [
   {
     title: 'الفرص',
     links: [
-      { label: 'منح', href: '/opportunities?type=grant' },
-      { label: 'مسابقات', href: '/opportunities?type=competition' },
-      { label: 'كورسات مجانية', href: '/opportunities?type=course' },
-      { label: 'ورش', href: '/opportunities?type=workshop' },
-      { label: 'تدريبات', href: '/opportunities?type=internship' },
-      { label: 'وظائف', href: '/opportunities?type=job' },
+      { label: 'منح', href: opportunityCategoryPath('grant') },
+      { label: 'مسابقات', href: opportunityCategoryPath('competition') },
+      { label: 'كورسات مجانية', href: opportunityCategoryPath('course') },
+      { label: 'ورش', href: opportunityCategoryPath('workshop') },
+      { label: 'تدريبات', href: opportunityCategoryPath('internship') },
+      { label: 'وظائف', href: opportunityCategoryPath('job') },
+      { label: 'تطوع', href: opportunityCategoryPath('volunteering') },
     ],
   },
   {

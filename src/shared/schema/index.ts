@@ -19,6 +19,7 @@ export type {
   SettingsGroupDefinition,
 } from './field-helpers';
 export { taxonomy } from './taxonomy';
+export { isOpportunityType, opportunityTypeKeys, typeLabels } from './taxonomy';
 export { settings };
 
 export const collections = {

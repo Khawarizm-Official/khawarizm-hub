@@ -1,10 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo } from 'react';
 import { labelsOf, taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
-import { ALL, filterOpportunities, type OpportunityFilters } from '../lib/filter-opportunities';
+import {
+  ALL,
+  EMPTY_FILTERS,
+  filterOpportunities,
+  type OpportunityFilters,
+} from '../lib/filter-opportunities';
 import { useQueryFilters } from '../lib/use-query-filters';
 import { OpportunityCard } from './OpportunityCard';
 
@@ -22,6 +28,10 @@ interface OpportunityListProps {
   limit?: number;
   /** Show the search box and filter chips. */
   filters?: boolean;
+  /** Preselects a category (used by `/opportunities/type/[type]` pages). */
+  initialType?: string;
+  /** Keeps the preselected category even if the URL has another `?type=`. */
+  lockType?: boolean;
 }
 
 /** Grid of opportunity cards, optionally with search and filters. */
@@ -29,8 +39,16 @@ export function OpportunityList({
   opportunities = [],
   limit = 0,
   filters = false,
+  initialType,
+  lockType = false,
 }: OpportunityListProps) {
-  const { filters: state, setFilters, resetFilters } = useQueryFilters();
+  const initialFilters = useMemo<OpportunityFilters>(
+    () => ({ ...EMPTY_FILTERS, type: initialType || ALL }),
+    [initialType],
+  );
+  const { filters: state, setFilters, resetFilters } = useQueryFilters(initialFilters, lockType);
+  // A category page keeps its own category: switching happens through the category links above.
+  const groups = lockType ? FILTER_GROUPS.filter((group) => group.key !== 'type') : FILTER_GROUPS;
   const list = useMemo(
     () => filterOpportunities(opportunities, state, limit),
     [opportunities, state, limit],
@@ -46,14 +64,14 @@ export function OpportunityList({
               <Icon name="search" size={22} />
               <input
                 type="search"
-                placeholder="ابحث عن منحة أو مسابقة..."
+                placeholder="ابحث باسم الفرصة أو الجهة أو نوعها..."
                 value={state.q}
                 onChange={(event) => setFilters((s) => ({ ...s, q: event.target.value.trim() }))}
               />
             </label>
           </div>
           <div className="filters">
-            {FILTER_GROUPS.map((group) => {
+            {groups.map((group) => {
               const choices: [string, string][] = [[ALL, 'الكل'], ...Object.entries(group.options)];
               return (
                 <div className="filters__row" key={group.key}>
@@ -95,10 +113,15 @@ export function OpportunityList({
         <div className="empty card sketch">
           <Icon name="search" size={54} stroke={1.8} />
           <h3 className="t-h3">مفيش فرص بالشكل ده دلوقتي</h3>
-          <p className="muted">جرّب تغيّر الفلتر، أو ارجع لكل الفرص.</p>
-          <button type="button" className="btn sketch mt-2" onClick={resetFilters}>
-            كل الفرص
-          </button>
+          <p className="muted">جرّب تغيّر الفلتر أو كلمة البحث.</p>
+          <div className="cluster mt-2" style={{ justifyContent: 'center' }}>
+            <button type="button" className="btn sketch" onClick={resetFilters}>
+              امسح الفلاتر
+            </button>
+            <Link className="btn btn--light sketch" href="/opportunities">
+              كل الفرص
+            </Link>
+          </div>
         </div>
       ) : null}
     </>

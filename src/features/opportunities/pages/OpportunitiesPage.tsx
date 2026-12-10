@@ -1,4 +1,5 @@
 import { getPublicData } from '@/server/content/public-data';
+import { CategoryNav } from '../components/CategoryNav';
 import { OpportunityList } from '../components/OpportunityList.client';
 
 /** /opportunities: every published opportunity with search and filters. */
@@ -12,10 +13,15 @@ export async function OpportunitiesPage() {
           كل <span className="mark">الفرص</span> المتاحة
         </h1>
         <p className="t-body-lg muted" style={{ maxWidth: 640 }}>
-          ابحث وفلتر، وافتح التفاصيل.
+          ابحث وفلتر، وافتح التفاصيل — منح ومسابقات وكورسات وورش وتدريبات ووظائف وتطوع.
         </p>
+        <div className="mt-2">
+          <CategoryNav />
+        </div>
         <h2 className="visually-hidden">قائمة الفرص</h2>
-        <OpportunityList opportunities={data.opportunities} filters />
+        <div className="mt-3">
+          <OpportunityList opportunities={data.opportunities} filters />
+        </div>
       </section>
     </main>
   );

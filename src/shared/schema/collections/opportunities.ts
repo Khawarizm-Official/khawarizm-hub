@@ -39,8 +39,14 @@ export const opportunities = defineCollection<Opportunity>({
       required: true,
       options: typeLabels,
       default: 'grant',
+      hint: 'اختار التطوع (volunteering) للفرص التطوعية غير المدفوعة. الوظائف والتدريبات والورش ليها أنواعها، ومتنسبش فرصة تطوعية لنوع تاني.',
     }),
-    textField('org', 'الجهة', { group: 'basic', max: 120, placeholder: 'اسم الجهة المنظمة' }),
+    textField('org', 'الجهة', {
+      group: 'basic',
+      max: 120,
+      placeholder: 'اسم الجهة المنظمة',
+      hint: 'في التطوع: اسم الجمعية أو الفريق أو المؤسسة اللي بتنظم الفرصة.',
+    }),
     textareaField('summary', 'نبذة', {
       group: 'basic',
       max: 1500,
