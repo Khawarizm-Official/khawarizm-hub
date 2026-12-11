@@ -32,6 +32,7 @@ const env = Object.assign({}, process.env, {
   ADMIN_PASSWORD: 'pw-for-tests-123',
   SESSION_SECRET: 'x'.repeat(32),
   HUB_DATA_FILE: path.join(tmp, '.data', 'store.json'),
+  HUB_THUMBNAIL_DIR: path.join(tmp, '.data', 'thumbnails'),
   UPSTASH_REDIS_REST_URL: '',
   UPSTASH_REDIS_REST_TOKEN: '',
   SUPABASE_URL: SB.url,
@@ -122,6 +123,25 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       403,
     ),
   );
+  await ok('admin thumbnail upload + public media proxy', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const form = new FormData();
+    form.append('file', new Blob([png], { type: 'image/png' }), 'thumbnail.png');
+    const upload = await fetch(BASE + '/api/admin/media/opportunity-thumbnails', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Hub-Admin': '1' },
+      body: form,
+    });
+    assert.equal(upload.status, 201);
+    const result = (await upload.json()) as Json;
+    assert.ok(result.key.startsWith('opportunities/'));
+    const media = await fetch(BASE + result.url);
+    assert.equal(media.status, 200);
+    assert.equal(media.headers.get('content-type'), 'image/webp');
+  });
   let id: Json;
   await ok('create opportunity (draft)', async () => {
     const r = await call('POST', '/admin/opportunities', {
@@ -381,7 +401,11 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   };
   let draftsTok: string, approvalTok: string, roTok: string;
   await ok('mcp: off by default (kill switch), then on', async () => {
-    const t = await mk('drafts-only', perms({ create: 'allow', update: 'allow' }));
+    const t = await mk(
+      'drafts-only',
+      perms({ create: 'allow', update: 'allow' }),
+      { limits: { perMinute: 60, writesPerDay: 50 } },
+    );
     draftsTok = t.token;
     assert.equal((await rpc(draftsTok, 'ping')).s, 503);
     assert.equal((await call('PUT', '/admin/settings', { ai: { enabled: true } })).s, 200);
@@ -419,9 +443,12 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       'create_opportunity',
       'get_my_permissions',
       'get_opportunity',
+      'get_opportunity_thumbnail',
       'get_schema',
       'list_opportunities',
+      'prepare_opportunity_thumbnail',
       'update_opportunity',
+      'upload_opportunity_thumbnail',
     ]);
     const schema = (await tool(draftsTok, 'get_schema')).data;
     const fields = schema.collections.opportunities.fields as Json[];
@@ -484,6 +511,42 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       assert.equal((await call('GET', '/public')).j.opportunities.length, 0);
     },
   );
+  await ok('mcp: thumbnail prepare/upload/attach/preserve/remove workflow', async () => {
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const prepared = await tool(draftsTok, 'prepare_opportunity_thumbnail', {
+      image_base64: png,
+    });
+    assert.ok(!prepared.err, prepared.text);
+    assert.equal(prepared.data.contentType, 'image/webp');
+    assert.equal(prepared.data.width, 1200);
+    const uploaded = await tool(draftsTok, 'upload_opportunity_thumbnail', {
+      image_base64: prepared.data.image_base64,
+    });
+    assert.ok(!uploaded.err, uploaded.text);
+    assert.ok(uploaded.data.key.startsWith('opportunities/'));
+    const created = await tool(draftsTok, 'create_opportunity', {
+      title: 'فرصة بصورة',
+      type: 'grant',
+      thumbnail: uploaded.data.key,
+    });
+    assert.ok(!created.err, created.text);
+    assert.equal(created.data.item.thumbnail, uploaded.data.key);
+    const preserved = await tool(draftsTok, 'update_opportunity', {
+      id: created.data.item.id,
+      org: 'جهة بعد التعديل',
+    });
+    assert.equal(preserved.data.item.thumbnail, uploaded.data.key);
+    const fetched = await tool(draftsTok, 'get_opportunity_thumbnail', {
+      id: created.data.item.id,
+    });
+    assert.equal(fetched.data.thumbnail, uploaded.data.key);
+    const removed = await tool(draftsTok, 'update_opportunity', {
+      id: created.data.item.id,
+      thumbnail: '',
+    });
+    assert.equal(removed.data.item.thumbnail, '');
+  });
   await ok(
     'mcp: validation error is returned to the AI; update cannot publish; delete tool absent',
     async () => {

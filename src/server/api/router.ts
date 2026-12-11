@@ -11,6 +11,7 @@ import { getHealth } from './routes/health';
 import * as oauth from './routes/oauth';
 import { postSuggestion } from './routes/suggestions';
 import { getLatestVideoRoute, getPublic } from './routes/public';
+import { getOpportunityThumbnail, uploadOpportunityThumbnail } from './routes/media';
 
 /* The whole API in one table. `*` as a method matches any method; a trailing `/*` in a path
    matches any remaining segments. Routes are tried in order, so specific ones come first.
@@ -42,6 +43,17 @@ const routes: Route[] = [
   { method: 'POST', path: '/api/oauth/token', handler: oauth.postToken },
   { method: 'OPTIONS', path: '/api/oauth/*', handler: oauth.oauthPreflight },
   { method: 'GET', path: '/api/public', handler: getPublic },
+  {
+    method: 'GET',
+    path: '/api/media/opportunity-thumbnails/*',
+    handler: getOpportunityThumbnail,
+  },
+  {
+    method: 'POST',
+    path: '/api/admin/media/opportunity-thumbnails',
+    handler: uploadOpportunityThumbnail,
+    admin: true,
+  },
   { method: 'GET', path: '/api/youtube/latest', handler: getLatestVideoRoute },
   { method: 'POST', path: '/api/suggestions', handler: postSuggestion },
   { method: 'GET', path: '/api/health', handler: getHealth },

@@ -30,6 +30,7 @@ const base = (patch: Partial<Opportunity>): Opportunity => ({
   notes: '',
   applyUrl: '',
   sourceVideoUrl: '',
+  thumbnail: '',
   featured: false,
   published: true,
   ...patch,

@@ -2,6 +2,7 @@ import { fail } from '@/server/api/http';
 import * as content from '@/server/content/content-service';
 import { cleanFields } from '@/server/content/validate';
 import { db } from '@/server/db';
+import { deleteThumbnail } from '@/server/media/thumbnail-storage';
 import { settings as settingsSchema } from '@/shared/schema';
 import type { AiToken, Proposal, ProposalInput } from './types';
 
@@ -44,6 +45,13 @@ export async function decide(id: string, approve: boolean): Promise<Proposal> {
   proposal.decidedAt = content.now();
   if (!approve) {
     proposal.status = 'rejected';
+    if (proposal.collection === 'opportunities' && proposal.payload?.thumbnail) {
+      const key = String(proposal.payload.thumbnail);
+      const referenced = (await db.list('opportunities')).some(
+        (item) => String(item.thumbnail || '') === key,
+      );
+      if (!referenced) await deleteThumbnail(key).catch(() => undefined);
+    }
   } else {
     try {
       await applyProposal(proposal);

@@ -32,6 +32,7 @@ const DEFAULT_LINE_MAX = 240;
 const DEFAULT_LINES_MAX_ITEMS = 12;
 const DEFAULT_NUMBER_MAX = 9999;
 const LIST_MAX_LIMIT = 50;
+const THUMBNAIL_BASE64_MAX_LENGTH = 11_500_000;
 
 /** JSON-schema property of one field. */
 function fieldProperty(field: FieldDefinition) {
@@ -188,7 +189,12 @@ function settingsTools(permissions: TokenPermissions): McpTool[] {
   return tools;
 }
 
-const READ_ONLY_TOOLS = new Set(['get_schema', 'get_my_permissions', 'get_settings']);
+const READ_ONLY_TOOLS = new Set([
+  'get_schema',
+  'get_my_permissions',
+  'get_settings',
+  'prepare_opportunity_thumbnail',
+]);
 
 /** Adds the MCP hints: reads are read-only, deletes are destructive, updates are idempotent. */
 function withAnnotations(tool: McpTool): McpTool {
@@ -231,6 +237,47 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
       inputSchema: objectSchema({}),
     },
   ];
+  const opportunityAccess = permissions.collections.opportunities;
+  const canReadOpportunities = opportunityAccess.read !== 'none';
+  const canWriteOpportunities =
+    (opportunityAccess.create !== 'deny' || opportunityAccess.update !== 'deny') &&
+    !opportunityAccess.denyFields.includes('thumbnail');
+  if (canReadOpportunities || canWriteOpportunities) {
+    tools.push({
+      name: 'prepare_opportunity_thumbnail',
+      description:
+        'Prepare an opportunity image before attaching it. Accepts a base64 image or data URL, crops it to 16:9, resizes it to 1200x675 and compresses it to WebP. Pass the returned image_base64 to upload_opportunity_thumbnail.',
+      inputSchema: objectSchema({
+        image_base64: {
+          type: 'string',
+          maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+          description: 'Raw image bytes encoded as base64, or a data:image/... URL.',
+        },
+      }, ['image_base64']),
+    });
+  }
+  if (canReadOpportunities) {
+    tools.push({
+      name: 'get_opportunity_thumbnail',
+      description:
+        'Get the thumbnail key and public media path of one opportunity. The stored image is optional.',
+      inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
+    });
+  }
+  if (canWriteOpportunities) {
+    tools.push({
+      name: 'upload_opportunity_thumbnail',
+      description:
+        'Upload a prepared or raw opportunity image to secure storage. Returns a storage key for the thumbnail field. Use an empty thumbnail value to remove an image; omit thumbnail when updating unrelated fields to preserve it.',
+      inputSchema: objectSchema({
+        image_base64: {
+          type: 'string',
+          maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+          description: 'The image_base64 returned by prepare_opportunity_thumbnail, or a raw base64 image.',
+        },
+      }, ['image_base64']),
+    });
+  }
   for (const name of collectionNames) {
     tools.push(...collectionTools(name, permissions.collections[name]));
   }

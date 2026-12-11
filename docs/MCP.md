@@ -27,8 +27,18 @@ Rules enforced by the server (not by the AI's good behavior):
 - Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
 
 ## Tools (generated from `src/shared/schema/`)
-`get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube`.
+`get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube` · opportunity images: `prepare_opportunity_thumbnail`, `upload_opportunity_thumbnail`, `get_opportunity_thumbnail`.
 A new field or content type added to the schema appears in the tools automatically.
+
+### Opportunity thumbnails
+Thumbnails are optional and use the same `thumbnail` field as the admin form.
+
+1. `prepare_opportunity_thumbnail` accepts a base64 image or data URL and returns a cropped, 1200×675 WebP `image_base64` payload.
+2. `upload_opportunity_thumbnail` accepts that prepared payload (or a raw base64 image) and returns a private storage `key`.
+3. Pass the key as `thumbnail` in `create_opportunity` / `update_opportunity`. Pass `thumbnail: ""` to remove it. **Omit `thumbnail` when changing unrelated fields**, so the existing image is preserved.
+4. `get_opportunity_thumbnail` retrieves the current key and same-origin media path.
+
+The image tools use the site's server-side Supabase credentials; the AI never receives a service key or direct storage URL. Tokens that deny the `thumbnail` field cannot upload images. Image uploads count as writes.
 
 ## Review queue
 /admin → الذكاء الاصطناعي → قايمة المراجعة: every pending proposal shows what the AI wants (create / update / delete / settings), with the exact data. Approve applies it through the normal content layer; reject discards it. The nav badge shows how many are waiting.
@@ -56,12 +66,13 @@ The authorization code table is `hub_oauth_codes` (`supabase/migrations/20261207
 ## Suggested workflow for "AI adds the opportunities"
 1. Create a token with the **drafts only** preset, limit 20 writes/day, expiry in ~1 month.
 2. The AI reads the announcement/video, calls `list_opportunities` (q) to avoid duplicates, then `create_opportunity` with an Arabic summary, eligibility/benefits/steps and the official `applyUrl`.
-3. You open the Opportunities list, review the drafts, and press نشر. When you trust it, switch the preset to *publish needs approval* and later to *publish allowed*.
+3. If a suitable image is available, the AI can prepare and upload it, then attach the returned key. If not, it leaves `thumbnail` empty and the site uses the category fallback.
+4. You open the Opportunities list, review the drafts, and press نشر. When you trust it, switch the preset to *publish needs approval* and later to *publish allowed*.
 
 ## Limits and honest notes
 - Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth refresh tokens.
 - Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
-- Tested here with a JSON-RPC integration suite (36 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, and the real `tools/list` schemas for opportunity types, deadline statuses and notes) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+- Tested here with a JSON-RPC integration suite (40 tests per backend, including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, thumbnail prepare/upload/attach/preserve/remove, and the real `tools/list` schemas) and a browser run of the admin; not tested with a real AI client or a hosted connector.
 
 
 ## Production notes (Dec 2026)

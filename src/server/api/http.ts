@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 export const NO_STORE = { 'Cache-Control': 'no-store' };
 
 const MAX_BODY_BYTES = 200_000;
+export const MAX_MCP_BODY_BYTES = 12_000_000;
 const ETAG_LENGTH = 22;
 
 /** An error that maps to an HTTP status and a stable JSON error code. */
@@ -66,10 +67,13 @@ export function sendCached(
 }
 
 /** Reads a JSON body. An empty body is `{}`; invalid JSON is a 400, an oversized body a 413. */
-export async function readJsonBody(request: Request): Promise<unknown> {
+export async function readJsonBody(
+  request: Request,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<unknown> {
   const text = await request.text();
   if (!text) return {};
-  if (Buffer.byteLength(text) > MAX_BODY_BYTES) throw fail(413, 'too_large', 'Body too large');
+  if (Buffer.byteLength(text) > maxBytes) throw fail(413, 'too_large', 'Body too large');
   try {
     return JSON.parse(text);
   } catch {

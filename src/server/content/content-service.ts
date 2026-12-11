@@ -1,6 +1,7 @@
 import { fail } from '@/server/api/http';
 import { purgePublicCache } from '@/server/cache/purge';
 import { db } from '@/server/db';
+import { deleteThumbnail } from '@/server/media/thumbnail-storage';
 import type { SettingsPatch, StoredItem } from '@/server/db/types';
 import { byDate, byOrder } from '@/shared/lib/sort';
 import { collections, isCollectionName, schema, settings as settingsSchema } from '@/shared/schema';
@@ -20,6 +21,16 @@ export const newId = (prefix: string) =>
 
 /** The suggestions inbox is admin-only, so changing it never needs a public cache purge. */
 const isPublicCollection = (name: CollectionName) => name !== 'suggestions';
+
+/** Removes an obsolete storage object without ever failing the saved content operation. */
+async function removeThumbnailBestEffort(key: unknown): Promise<void> {
+  if (!key) return;
+  try {
+    await deleteThumbnail(String(key));
+  } catch (error) {
+    console.error('thumbnail cleanup failed:', error);
+  }
+}
 
 /** Validates a collection name that came from a URL; throws 404 for an unknown one. */
 export function assertCollection(name: string | undefined): CollectionName {
@@ -66,12 +77,24 @@ export async function update(
     updatedAt: now(),
   };
   await db.put(name, item);
+  if (name === 'opportunities') {
+    const oldKey = String(current.thumbnail || '');
+    const newKey = String(item.thumbnail || '');
+    if (oldKey && oldKey !== newKey) {
+      // The record is already safe; an orphaned object must never fail the content update.
+      await removeThumbnailBestEffort(oldKey);
+    }
+  }
   if (isPublicCollection(name)) await purgePublicCache();
   return item;
 }
 
 export async function remove(name: CollectionName, id: string): Promise<{ ok: true }> {
+  const current = await get(name, id);
   if (!(await db.del(name, id))) throw fail(404, 'not_found', 'Item not found');
+  if (name === 'opportunities' && current.thumbnail) {
+    await removeThumbnailBestEffort(current.thumbnail);
+  }
   if (isPublicCollection(name)) await purgePublicCache();
   return { ok: true };
 }

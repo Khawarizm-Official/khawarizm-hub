@@ -2,7 +2,7 @@
 
 ## Data
 `src/server/db/` is the only file that knows where data lives. Supabase Postgres through its REST API (PostgREST), plain `fetch`, no SDK, no dependencies.
-Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`, the OAuth code table in `supabase/migrations/20261207000000_oauth.sql`, the deadline-status backfill in `supabase/migrations/20261208000000_deadline_status.sql`, and the volunteering-category guard in `supabase/migrations/20261210000000_volunteering_category.sql` (run all four once in the Supabase SQL editor).
+Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`, the OAuth code table in `supabase/migrations/20261207000000_oauth.sql`, the deadline-status backfill in `supabase/migrations/20261208000000_deadline_status.sql`, the volunteering-category guard in `supabase/migrations/20261210000000_volunteering_category.sql`, and the private thumbnail bucket in `supabase/migrations/20261211000000_opportunity_thumbnails.sql` (run all five once in the Supabase SQL editor).
 
 | Table | Holds |
 |---|---|
@@ -12,6 +12,14 @@ Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`
 | `hub_oauth_codes` | one-time OAuth authorization codes for MCP (SHA-256 + expiry, `20261207000000_oauth.sql`) |
 | `hub_rate_limits` + `hub_rate_limit()` | atomic rate limiting (login, suggestions, MCP) |
 | `hub_public_bundle()` | the whole public site in ONE round trip |
+| Storage bucket `opportunity-thumbnails` | private 16:9 WebP card images; uploaded/read only by the server and exposed publicly through `/api/media/opportunity-thumbnails/*` |
+
+### Opportunity thumbnails
+- Run `supabase/migrations/20261211000000_opportunity_thumbnails.sql`. It creates a **private** bucket (8 MB limit; JPG/PNG/WebP/GIF accepted on input). There are deliberately no `anon`/`authenticated` storage policies.
+- `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) is server-only. The admin upload endpoint stores the image, and the public media route proxies it with a 7-day cache header.
+- The frontend crops, resizes and compresses to 1200×675 WebP before upload; the server validates the real image bytes and repeats the safe resize/compression step.
+- The opportunity record keeps only the storage key in `hub_items.data.thumbnail`. Existing records without the field continue to use the category fallback.
+- Without Supabase, local development stores the same keys under `.data/thumbnails` (override with `HUB_THUMBNAIL_DIR`).
 
 Security: the browser never talks to Supabase. Only the server uses `SUPABASE_SERVICE_ROLE_KEY` (or a new `sb_secret_...` key). RLS is on with no policies and the functions are revoked from `anon`/`authenticated`, so even the public anon key can read nothing.
 Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the Vercel Marketplace integration sets both). Without them: local `.data/db.json` in dev; ephemeral `/tmp` on Vercel (admin shows a red warning).

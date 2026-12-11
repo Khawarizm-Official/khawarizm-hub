@@ -23,6 +23,10 @@ export const env = {
   get dataFile(): string | undefined {
     return process.env.HUB_DATA_FILE || undefined;
   },
+  /** Local thumbnail folder used when Supabase Storage is not configured. */
+  get thumbnailDir(): string | undefined {
+    return process.env.HUB_THUMBNAIL_DIR || undefined;
+  },
   get adminUsername(): string | undefined {
     return process.env.ADMIN_USERNAME;
   },

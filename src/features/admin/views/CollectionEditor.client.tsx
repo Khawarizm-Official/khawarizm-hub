@@ -8,8 +8,11 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type CSSProperties,
 } from 'react';
+import { categoryColorVars } from '@/shared/config/category-colors';
 import { resolveDeadlineStatus } from '@/shared/lib/dates';
+import { isThumbnailKey, thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { collections, taxonomy } from '@/shared/schema';
 import type { CollectionName } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -21,6 +24,11 @@ import { formatDateTime } from '../lib/format';
 import { relativeDays } from '../lib/native-input';
 import { useEscapeKey } from '../lib/use-escape-key';
 import { useFocusTrap } from '../lib/use-focus-trap';
+import {
+  clearPendingThumbnailValues,
+  resolvePendingThumbnailValues,
+  ThumbnailUploadError,
+} from '../lib/thumbnail-pending';
 import { useAdmin } from '../use-admin';
 
 interface CollectionEditorProps {
@@ -45,9 +53,30 @@ function OpportunityPreview({ values }: { values: Values }) {
   const days = deadlineStatus === 'date' ? relativeDays(values.deadline) : null;
   const deadlineLabel = days ? days.label : taxonomy.deadlineStatuses[deadlineStatus];
   const summary = String(values.summary || '');
+  const thumbnail = String(values.thumbnail || '');
+  const categoryKey = Object.prototype.hasOwnProperty.call(
+    taxonomy.types,
+    String(values.type || ''),
+  )
+    ? (values.type as keyof typeof taxonomy.types)
+    : 'grant';
   return (
-    <aside className="live sketch fill-yellow" aria-label="معاينة الكارت">
+    <aside
+      className="live sketch fill-yellow"
+      aria-label="معاينة الكارت"
+      style={categoryColorVars(categoryKey) as CSSProperties}
+    >
       <small className="live__label">كده الكارت هيظهر للزوار</small>
+      <div className="live__media">
+        {isThumbnailKey(thumbnail) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={thumbnailPublicPath(thumbnail)} alt="معاينة صورة الكارت" />
+        ) : (
+          <span className="live__media-fallback">
+            <Icon name={type?.icon || 'cap'} size={30} />
+          </span>
+        )}
+      </div>
       <div className="cluster">
         {type ? <span className={'chip chip--sm bg-' + type.bg}>{type.label}</span> : null}
         {status ? <span className="chip chip--sm">{status}</span> : null}
@@ -98,10 +127,8 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
   // The first snapshot is the "clean" state; anything different afterwards is an unsaved change.
   useEffect(() => {
     const first = read();
-    /* eslint-disable react-hooks/set-state-in-effect -- the form is uncontrolled: its first values only exist in the DOM after mount */
     setBaseline(JSON.stringify(first));
     setSnapshot(first);
-    /* eslint-enable react-hooks/set-state-in-effect */
     const firstInput = formRef.current?.querySelector<HTMLElement>(
       'input:not([disabled]):not([type=hidden]):not([type=radio]),select:not([disabled]),textarea:not([disabled])',
     );
@@ -135,17 +162,23 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
     if (saving) return;
     const form = event.currentTarget;
     setSaving(true);
-    const body = collectFormValues(form, definition.fields);
     try {
+      const collected = collectFormValues(form, definition.fields);
+      const body = await resolvePendingThumbnailValues(collected);
       if (item) await api.updateItem(name, item.id, body);
       else await api.createItem(name, body);
+      clearPendingThumbnailValues(collected);
       closeDrawer();
       toast('اتحفظ');
       onSaved();
       if (submitMode.current === 'new') onSaveAndNew?.();
     } catch (error) {
       setSaving(false);
-      if (error instanceof AdminApiError && error.status === 422) {
+      if (error instanceof ThumbnailUploadError) {
+        setErrors((current) => ({ ...current, [error.field]: error.message }));
+        focusFirstField(form, { [error.field]: error.message });
+        toast(error.message, true);
+      } else if (error instanceof AdminApiError && error.status === 422) {
         const fieldErrors = error.fields || {};
         setErrors(fieldErrors);
         focusFirstField(form, fieldErrors);

@@ -1,0 +1,64 @@
+import { fail, jsonResponse, NO_STORE } from '@/server/api/http';
+import {
+  prepareThumbnail,
+  readThumbnail,
+  storeThumbnail,
+} from '@/server/media/thumbnail-storage';
+import { THUMBNAIL_MAX_INPUT_BYTES, isThumbnailKey } from '@/shared/lib/thumbnails';
+import type { ApiContext } from '../context';
+
+/** Public, same-origin media proxy for private opportunity thumbnails. */
+export async function getOpportunityThumbnail({ segments }: ApiContext): Promise<Response> {
+  const key = segments.slice(2).join('/');
+  if (!isThumbnailKey(key)) throw fail(404, 'not_found', 'Thumbnail not found');
+  const object = await readThumbnail(key);
+  if (!object) throw fail(404, 'not_found', 'Thumbnail not found');
+  return new Response(object.bytes as BodyInit, {
+    status: 200,
+    headers: {
+      'Content-Type': object.contentType,
+      'Content-Length': String(object.bytes.byteLength),
+      'Cache-Control': 'public, max-age=604800, stale-while-revalidate=2592000',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+/** Admin upload: the browser sends an already cropped/compressed image. */
+export async function uploadOpportunityThumbnail({ request }: ApiContext): Promise<Response> {
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > THUMBNAIL_MAX_INPUT_BYTES + 1024 * 1024) {
+    throw fail(413, 'too_large', 'Image is too large');
+  }
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    throw fail(400, 'invalid_upload', 'Invalid image upload');
+  }
+  const file = form.get('file');
+  if (!(file instanceof File)) throw fail(400, 'invalid_upload', 'Missing image file');
+  if (!file.size || file.size > THUMBNAIL_MAX_INPUT_BYTES) {
+    throw fail(413, 'invalid_thumbnail_size', 'Image must be smaller than 8 MB');
+  }
+  let prepared;
+  try {
+    prepared = await prepareThumbnail(new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    const code = error instanceof Error ? error.message : 'invalid_thumbnail';
+    throw fail(400, code, 'The image could not be processed');
+  }
+  const stored = await storeThumbnail(prepared);
+  return jsonResponse(
+    201,
+    {
+      key: stored.key,
+      url: stored.url,
+      width: stored.width,
+      height: stored.height,
+      bytes: stored.bytes.length,
+      contentType: stored.contentType,
+    },
+    NO_STORE,
+  );
+}

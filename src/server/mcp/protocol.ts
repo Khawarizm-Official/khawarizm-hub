@@ -9,6 +9,7 @@ export const SERVER_INSTRUCTIONS = [
   'Never invent facts: leave a field empty when the source does not state it. Always fill the official apply link (applyUrl) from the original announcement.',
   'Deadlines: set deadlineStatus to date only with a confirmed YYYY-MM-DD deadline. Otherwise leave deadline empty and use not_announced (the source says no deadline is published), unknown (could not be verified), rolling (applications accepted continuously) or none (no fixed deadline). Never guess a date and never treat a missing deadline as expired.',
   'Use notes for important information that is missing or unclear in the source (for example when the official page does not publish a deadline).',
+  'Thumbnails are optional. For an image, call prepare_opportunity_thumbnail, then upload_opportunity_thumbnail, and pass the returned key in the thumbnail field. Use an empty string to remove it; omit thumbnail when updating unrelated fields so the existing image is preserved.',
   'Write Arabic copy (clear, friendly). Publishing may be restricted: unpublished items are drafts that the owner reviews, and some changes wait in an approval queue.',
 ];
 

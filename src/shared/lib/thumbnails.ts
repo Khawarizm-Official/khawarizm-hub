@@ -8,6 +8,12 @@ export const THUMBNAIL_HEIGHT = 675;
 export const THUMBNAIL_MAX_INPUT_BYTES = 8 * 1024 * 1024;
 export const THUMBNAIL_MAX_STORED_BYTES = 280 * 1024;
 export const THUMBNAIL_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif';
+export const THUMBNAIL_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+] as const;
 
 const KEY_PATTERN = /^[a-z0-9][a-z0-9/_-]{0,160}\.(webp|jpg|jpeg|png)$/;
 
@@ -19,6 +25,13 @@ export function isThumbnailKey(value: string): boolean {
 /** Public site URL for a stored key (proxied so the browser never talks to Supabase). */
 export function thumbnailPublicPath(key: string): string {
   return `${THUMBNAIL_MEDIA_PREFIX}/${key.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** The response content type for a stored thumbnail. */
+export function thumbnailContentType(key: string): string {
+  if (key.endsWith('.webp')) return 'image/webp';
+  if (key.endsWith('.png')) return 'image/png';
+  return 'image/jpeg';
 }
 
 export function sniffImage(bytes: Uint8Array): 'jpeg' | 'png' | 'webp' | 'gif' | null {
@@ -33,8 +46,18 @@ export function sniffImage(bytes: Uint8Array): 'jpeg' | 'png' | 'webp' | 'gif' |
   return null;
 }
 
+/** The MIME type matching the bytes, not the untrusted file name. */
+export function mimeTypeForImage(bytes: Uint8Array): string | null {
+  const kind = sniffImage(bytes);
+  if (kind === 'jpeg') return 'image/jpeg';
+  if (kind === 'png') return 'image/png';
+  if (kind === 'webp') return 'image/webp';
+  if (kind === 'gif') return 'image/gif';
+  return null;
+}
+
 export function extensionFor(kind: 'jpeg' | 'png' | 'webp' | 'gif'): string {
   if (kind === 'jpeg') return 'jpg';
-  if (kind === 'gif') return 'png';
+  if (kind === 'gif') return 'gif';
   return kind;
 }

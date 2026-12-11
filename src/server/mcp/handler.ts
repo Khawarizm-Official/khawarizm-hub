@@ -1,6 +1,7 @@
 import {
   ApiError,
   NO_STORE,
+  MAX_MCP_BODY_BYTES,
   asRecord,
   getClientIp,
   jsonResponse,
@@ -237,7 +238,7 @@ async function handleMcpRequest(request: Request): Promise<Response> {
 
   let body: unknown;
   try {
-    body = await readJsonBody(request);
+    body = await readJsonBody(request, MAX_MCP_BODY_BYTES);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     // A broken body is a JSON-RPC error, not the site's REST error shape.
