@@ -28,6 +28,7 @@ import {
   clearPendingThumbnailValues,
   resolvePendingThumbnailValues,
   ThumbnailUploadError,
+  type ThumbnailUploadProgress,
 } from '../lib/thumbnail-pending';
 import { useAdmin } from '../use-admin';
 
@@ -102,6 +103,19 @@ function OpportunityPreview({ values }: { values: Values }) {
   );
 }
 
+function uploadStatusText(progress: ThumbnailUploadProgress): string {
+  if (progress.phase === 'uploading') return `جاري رفع الصورة ${progress.percent}%`;
+  if (progress.phase === 'processing') return 'جاري تجهيز الصورة على الخادم';
+  if (progress.phase === 'complete') return 'تم رفع الصورة';
+  return 'فشل رفع الصورة';
+}
+
+function thumbnailStorageLabel(storage?: string): string {
+  if (storage === 'supabase') return 'Supabase Storage';
+  if (storage === 'local') return 'التخزين المحلي';
+  return '';
+}
+
 /** Side drawer with the schema-generated form of one item: sections, live preview, unsaved-changes guard. */
 export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: CollectionEditorProps) {
   const { api, toast, handleError, closeDrawer, confirm } = useAdmin();
@@ -113,6 +127,7 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
   const submitMode = useRef<'close' | 'new'>('close');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<ThumbnailUploadProgress | null>(null);
   const [snapshot, setSnapshot] = useState<Values>({});
   const values = useMemo<Values>(() => item || {}, [item]);
   const hasPublished = definition.fields.some((field) => field.key === 'published');
@@ -164,7 +179,8 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
     setSaving(true);
     try {
       const collected = collectFormValues(form, definition.fields);
-      const body = await resolvePendingThumbnailValues(collected);
+      setUploadProgress(null);
+      const body = await resolvePendingThumbnailValues(collected, setUploadProgress);
       if (item) await api.updateItem(name, item.id, body);
       else await api.createItem(name, body);
       clearPendingThumbnailValues(collected);
@@ -247,6 +263,34 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
         </header>
 
         <div className="drawer__body">
+          {uploadProgress ? (
+            <div
+              className={
+                'thumbnail-upload-status' +
+                (uploadProgress.phase === 'error' ? ' thumbnail-upload-status--error' : '')
+              }
+              role="status"
+              aria-live="polite"
+            >
+              <div className="cluster between">
+                <strong>{uploadStatusText(uploadProgress)}</strong>
+                <span>{uploadProgress.phase === 'error' ? '—' : uploadProgress.percent + '%'}</span>
+              </div>
+              <progress
+                max={100}
+                value={uploadProgress.phase === 'error' ? 0 : uploadProgress.percent}
+              />
+              <small>
+                جلسة الرفع:{' '}
+                <code className="t-code" title={uploadProgress.sessionId}>
+                  {uploadProgress.sessionId.slice(0, 8)}
+                </code>
+                {uploadProgress.storage
+                  ? ' · ' + thumbnailStorageLabel(uploadProgress.storage)
+                  : ''}
+              </small>
+            </div>
+          ) : null}
           {name === 'opportunities' ? <OpportunityPreview values={snapshot} /> : null}
           <SchemaFields
             fields={definition.fields}
@@ -291,7 +335,13 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
               }}
               title="Ctrl + S"
             >
-              {saving ? 'بنحفظ...' : 'حفظ'}
+              {uploadProgress?.phase === 'uploading'
+                ? `جاري رفع الصورة ${uploadProgress.percent}%`
+                : uploadProgress?.phase === 'processing'
+                  ? 'جاري المعالجة...'
+                  : saving
+                    ? 'بنحفظ...'
+                    : 'حفظ'}
             </button>
           </div>
         </footer>

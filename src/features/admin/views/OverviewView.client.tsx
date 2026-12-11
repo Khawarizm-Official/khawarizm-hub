@@ -28,6 +28,26 @@ function StorageNote({ storage }: { storage: string }) {
   return null;
 }
 
+function ThumbnailStorageNote({ mode }: { mode: AdminOverview['thumbnailStorage'] }) {
+  if (mode === 'unconfigured') {
+    return (
+      <p className="note note--bad">
+        <b>صور الفرص غير مربوطة بـ Supabase.</b> أضف <code className="t-code">SUPABASE_URL</code> و
+        <code className="t-code">SUPABASE_SERVICE_ROLE_KEY</code> (أو{' '}
+        <code className="t-code">SUPABASE_SECRET_KEY</code>) ثم أعد النشر.
+      </p>
+    );
+  }
+  if (mode === 'local') {
+    return (
+      <p className="note">
+        صور الفرص محفوظة محليًا في وضع التطوير. على Vercel تُستخدم Supabase تلقائيًا.
+      </p>
+    );
+  }
+  return null;
+}
+
 const greeting = () => {
   const hour = new Date().getHours();
   return hour < 12 ? 'صباح الخير' : hour < 18 ? 'مساء الخير' : 'مساء النور';
@@ -74,6 +94,7 @@ export function OverviewView() {
     <>
       <AdminHead title={title} />
       <StorageNote storage={overview.storage} />
+      <ThumbnailStorageNote mode={overview.thumbnailStorage} />
 
       <section className="panel sketch fill-yellow attention" aria-label="محتاج انتباهك">
         <h2 className="t-h4">محتاج انتباهك</h2>

@@ -35,6 +35,8 @@ const isLess = (a: unknown, b: string) =>
 export function createPostgrestMock(port: number, key: string): http.Server {
   const tables: Record<string, Row[]> = {};
   Object.keys(COLUMNS).forEach((name) => (tables[name] = []));
+  const storageBuckets = new Map<string, Record<string, unknown>>();
+  const storageObjects = new Map<string, { bytes: Buffer; contentType: string }>();
   const rateWindows = new Map<string, { hits: number; reset: number }>();
 
   function filtersOf(url: URL, table: string): Filter[] {
@@ -153,6 +155,69 @@ export function createPostgrestMock(port: number, key: string): http.Server {
     return [201, prefer.includes('return=representation') ? clone(saved) : undefined];
   }
 
+  function storage(
+    method: string,
+    url: URL,
+    body: Buffer,
+    contentType: string,
+  ): [number, unknown, string] {
+    const bucketMatch = url.pathname.match(/^\/storage\/v1\/bucket\/([^/]+)$/);
+    if (bucketMatch) {
+      const id = decodeURIComponent(bucketMatch[1]);
+      if (method === 'GET') {
+        const bucket = storageBuckets.get(id);
+        return bucket
+          ? [200, clone(bucket), 'application/json']
+          : [404, { message: 'Bucket not found' }, 'application/json'];
+      }
+      return [405, { message: 'method not allowed' }, 'application/json'];
+    }
+
+    if (url.pathname === '/storage/v1/bucket' && method === 'POST') {
+      const input = JSON.parse(body.toString('utf8') || '{}') as Row;
+      const id = String(input.id || input.name || '');
+      if (!id) return [400, { message: 'bucket id is required' }, 'application/json'];
+      if (storageBuckets.has(id)) {
+        return [409, { message: 'Bucket already exists' }, 'application/json'];
+      }
+      const bucket = { ...input, id, name: input.name || id };
+      storageBuckets.set(id, bucket);
+      return [200, clone(bucket), 'application/json'];
+    }
+
+    const objectMatch = url.pathname.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
+    if (objectMatch) {
+      const bucket = decodeURIComponent(objectMatch[1]);
+      const key = objectMatch[2]
+        .split('/')
+        .map((part) => decodeURIComponent(part))
+        .join('/');
+      const objectKey = bucket + '/' + key;
+      if (!storageBuckets.has(bucket)) {
+        return [404, { message: 'Bucket not found' }, 'application/json'];
+      }
+      if (method === 'POST') {
+        storageObjects.set(objectKey, { bytes: Buffer.from(body), contentType });
+        return [200, { Key: key }, 'application/json'];
+      }
+      if (method === 'GET') {
+        const object = storageObjects.get(objectKey);
+        return object
+          ? [200, object.bytes, object.contentType]
+          : [404, { message: 'Object not found' }, 'application/json'];
+      }
+      if (method === 'DELETE') {
+        if (!storageObjects.delete(objectKey)) {
+          return [404, { message: 'Object not found' }, 'application/json'];
+        }
+        return [200, { Key: key }, 'application/json'];
+      }
+      return [405, { message: 'method not allowed' }, 'application/json'];
+    }
+
+    return [404, { message: 'Storage endpoint not found' }, 'application/json'];
+  }
+
   function handle(method: string, url: URL, prefer: string, body: unknown): Reply {
     const match = url.pathname.match(/^\/rest\/v1\/(.+)$/);
     if (!match) return [404, { message: 'not found' }];
@@ -176,29 +241,41 @@ export function createPostgrestMock(port: number, key: string): http.Server {
 
   return http
     .createServer((req, res) => {
-      let raw = '';
+      const chunks: Buffer[] = [];
       req.on('data', (chunk) => {
-        raw += chunk;
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       });
       req.on('end', () => {
-        const reply = (status: number, json?: unknown) => {
+        const raw = Buffer.concat(chunks);
+        const reply = (status: number, body?: unknown, contentType = 'application/json') => {
           res.statusCode = status;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(json === undefined ? '' : JSON.stringify(json));
+          res.setHeader('Content-Type', contentType);
+          if (body === undefined) return res.end();
+          if (Buffer.isBuffer(body)) return res.end(body);
+          res.end(JSON.stringify(body));
         };
         try {
           if (req.headers.apikey !== key) return reply(401, { message: 'Invalid API key' });
-          if (req.headers.authorization) {
-            return reply(401, { message: 'a non-JWT secret key must not be sent as Bearer' });
+          if (
+            req.headers.authorization &&
+            (!key.startsWith('eyJ') || req.headers.authorization !== 'Bearer ' + key)
+          ) {
+            return reply(401, { message: 'Invalid Authorization header' });
           }
           const url = new URL(req.url || '/', 'http://x');
+          const method = req.method || 'GET';
+          if (url.pathname.startsWith('/storage/v1/')) {
+            const [status, body, contentType] = storage(
+              method,
+              url,
+              raw,
+              String(req.headers['content-type'] || 'application/octet-stream'),
+            );
+            return reply(status, body, contentType);
+          }
           const prefer = String(req.headers.prefer || '');
-          const [status, json] = handle(
-            req.method || 'GET',
-            url,
-            prefer,
-            raw ? JSON.parse(raw) : undefined,
-          );
+          const text = raw.toString('utf8');
+          const [status, json] = handle(method, url, prefer, text ? JSON.parse(text) : undefined);
           reply(status, json);
         } catch (error) {
           if (Array.isArray(error)) return reply(error[0], error[1]);

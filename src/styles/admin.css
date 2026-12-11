@@ -861,8 +861,35 @@ fieldset.field > legend,
   place-items: center;
   color: var(--cat-ink, var(--ink));
   background:
-    radial-gradient(circle at 22% 20%, color-mix(in srgb, var(--cat-accent, var(--blue)) 22%, transparent), transparent 40%),
+    radial-gradient(
+      circle at 22% 20%,
+      color-mix(in srgb, var(--cat-accent, var(--blue)) 22%, transparent),
+      transparent 40%
+    ),
     linear-gradient(145deg, var(--cat-surface, var(--c-blue)), var(--white));
+}
+
+/* opportunity thumbnail upload */
+.thumbnail-upload-status {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 2px solid var(--line-soft);
+  border-radius: 12px 9px 13px 8px;
+  background: color-mix(in srgb, var(--c-blue) 10%, var(--white));
+}
+.thumbnail-upload-status progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--blue);
+}
+.thumbnail-upload-status small {
+  color: var(--ink-soft);
+}
+.thumbnail-upload-status--error {
+  border-color: var(--c-pink);
+  background: color-mix(in srgb, var(--c-pink) 60%, var(--white));
 }
 
 /* opportunity thumbnail editor */

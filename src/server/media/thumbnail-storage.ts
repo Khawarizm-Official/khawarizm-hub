@@ -34,7 +34,17 @@ export interface StoredThumbnail extends PreparedThumbnail {
   url: string;
 }
 
-const useLocalStorage = !!env.thumbnailDir || !(env.supabaseUrl && env.supabaseKey);
+export type ThumbnailStorageMode = 'supabase' | 'local' | 'unconfigured';
+
+/** Reports the active thumbnail backend so the admin UI can expose silent fallback problems. */
+export function thumbnailStorageMode(): ThumbnailStorageMode {
+  const supabaseReady = !!(env.supabaseUrl && env.supabaseKey);
+  if (env.isVercel) return supabaseReady ? 'supabase' : 'unconfigured';
+  if (env.thumbnailDir) return 'local';
+  return supabaseReady ? 'supabase' : 'local';
+}
+
+const useLocalStorage = thumbnailStorageMode() === 'local';
 const localRoot = path.resolve(
   /* turbopackIgnore: true */
   env.thumbnailDir || path.join(process.cwd(), '.data', 'thumbnails'),
@@ -51,9 +61,18 @@ function safeLocalPath(key: string): string {
 
 function storageHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const headers: Record<string, string> = { apikey: env.supabaseKey, ...extra };
-  // Legacy JWTs and the new sb_secret_... keys both use the same bearer authorization header.
-  headers.Authorization = 'Bearer ' + env.supabaseKey;
+  // New sb_secret_... keys are API keys, not JWTs. Supabase expects them in `apikey` only.
+  // Legacy service-role JWTs still require the Authorization header.
+  if (env.supabaseKey.startsWith('eyJ')) {
+    headers.Authorization = 'Bearer ' + env.supabaseKey;
+  }
   return headers;
+}
+
+function assertStorageReady(): void {
+  if (!useLocalStorage && !(env.supabaseUrl && env.supabaseKey)) {
+    throw new Error('thumbnail_storage_not_configured');
+  }
 }
 
 async function storageFetch(pathname: string, init: RequestInit = {}): Promise<Response> {
@@ -136,6 +155,7 @@ export async function prepareThumbnail(input: Uint8Array): Promise<PreparedThumb
 export async function storeThumbnail(prepared: PreparedThumbnail): Promise<StoredThumbnail> {
   const key = newThumbnailKey();
   if (!useLocalStorage) {
+    assertStorageReady();
     await ensureBucket();
     const response = await storageFetch(
       'object/' + encodeURIComponent(THUMBNAIL_BUCKET) + '/' + encodeStorageKey(key),
@@ -175,6 +195,7 @@ export interface ThumbnailObject {
 export async function readThumbnail(key: string): Promise<ThumbnailObject | null> {
   if (!isThumbnailKey(key)) return null;
   if (!useLocalStorage) {
+    assertStorageReady();
     const response = await storageFetch(
       'object/' + encodeURIComponent(THUMBNAIL_BUCKET) + '/' + encodeStorageKey(key),
     );
@@ -197,6 +218,7 @@ export async function readThumbnail(key: string): Promise<ThumbnailObject | null
 export async function deleteThumbnail(key: string): Promise<void> {
   if (!key || !isThumbnailKey(key)) return;
   if (!useLocalStorage) {
+    assertStorageReady();
     const response = await storageFetch(
       'object/' + encodeURIComponent(THUMBNAIL_BUCKET) + '/' + encodeStorageKey(key),
       { method: 'DELETE' },

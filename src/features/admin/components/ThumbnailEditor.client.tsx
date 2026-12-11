@@ -20,10 +20,7 @@ import {
   thumbnailPublicPath,
 } from '@/shared/lib/thumbnails';
 import { Icon } from '@/shared/ui/Icon';
-import {
-  discardPendingThumbnail,
-  registerPendingThumbnail,
-} from '../lib/thumbnail-pending';
+import { discardPendingThumbnail, registerPendingThumbnail } from '../lib/thumbnail-pending';
 
 interface ThumbnailEditorProps {
   field: FieldDefinition;
@@ -48,8 +45,7 @@ const PREVIEW_WIDTH = 640;
 const PREVIEW_HEIGHT = 360;
 const OUTPUT_QUALITIES = [0.84, 0.76, 0.68, 0.6];
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value));
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 function acceptedType(file: File): boolean {
   return ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type);
@@ -131,8 +127,9 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
   function invalidatePrepared() {
     if (storedValue.startsWith('pending:')) {
       discardPendingThumbnail(storedValue.slice('pending:'.length));
-      setStoredValue(savedKey);
     }
+    // Make Save fail clearly if the user selected/edited an image but forgot to prepare it.
+    setStoredValue(`unprepared:${field.key}:${crypto.randomUUID()}`);
     setPreparedUrl((current) => {
       if (current) URL.revokeObjectURL(current);
       return '';
@@ -173,7 +170,12 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
     setMessage('');
     const image = new Image();
     image.onload = () => {
-      setSource({ element: image, url: '', width: image.naturalWidth, height: image.naturalHeight });
+      setSource({
+        element: image,
+        url: '',
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      });
       setZoom(1);
       setOffset({ x: 0, y: 0 });
       invalidatePrepared();
@@ -218,7 +220,7 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
       const token = crypto.randomUUID();
       registerPendingThumbnail(token, blob, savedKey);
       setStoredValue('pending:' + token);
-      setMessage('الصورة جاهزة. هتترفع Supabase مع الحفظ.');
+      setMessage('الصورة جاهزة. اضغط «حفظ» لبدء الرفع ومتابعة نسبة التقدم.');
     } catch {
       setMessage('مقدرناش نحضّر الصورة. جرّب تاني.');
     } finally {
@@ -245,11 +247,7 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
 
   function onPaste(event: ClipboardEvent<HTMLDivElement>) {
     const target = event.target as HTMLElement;
-    if (
-      target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.isContentEditable
-    ) {
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
       return;
     }
     const item = Array.from(event.clipboardData.items).find((entry) =>

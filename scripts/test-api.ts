@@ -19,7 +19,7 @@ const BACKEND = process.env.TEST_BACKEND === 'mock' ? 'mock' : 'file',
   MOCKPORT = 3990 + Math.floor(Math.random() * 9),
   SB =
     BACKEND === 'mock'
-      ? { url: 'http://localhost:' + MOCKPORT, key: 'test-secret-key' }
+      ? { url: 'http://localhost:' + MOCKPORT, key: 'sb_secret_test-key' }
       : { url: '', key: '' };
 const mock = BACKEND === 'mock' ? createPostgrestMock(MOCKPORT, SB.key) : null;
 console.log(
@@ -32,7 +32,7 @@ const env = Object.assign({}, process.env, {
   ADMIN_PASSWORD: 'pw-for-tests-123',
   SESSION_SECRET: 'x'.repeat(32),
   HUB_DATA_FILE: path.join(tmp, '.data', 'store.json'),
-  HUB_THUMBNAIL_DIR: path.join(tmp, '.data', 'thumbnails'),
+  HUB_THUMBNAIL_DIR: BACKEND === 'mock' ? '' : path.join(tmp, '.data', 'thumbnails'),
   UPSTASH_REDIS_REST_URL: '',
   UPSTASH_REDIS_REST_TOKEN: '',
   SUPABASE_URL: SB.url,
@@ -130,14 +130,21 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     );
     const form = new FormData();
     form.append('file', new Blob([png], { type: 'image/png' }), 'thumbnail.png');
+    const uploadSession = crypto.randomUUID();
     const upload = await fetch(BASE + '/api/admin/media/opportunity-thumbnails', {
       method: 'POST',
-      headers: { Cookie: cookie, 'X-Hub-Admin': '1' },
+      headers: {
+        Cookie: cookie,
+        'X-Hub-Admin': '1',
+        'X-Thumbnail-Upload-Session': uploadSession,
+      },
       body: form,
     });
     assert.equal(upload.status, 201);
     const result = (await upload.json()) as Json;
     assert.ok(result.key.startsWith('opportunities/'));
+    assert.equal(result.storage, BACKEND === 'mock' ? 'supabase' : 'local');
+    assert.equal(result.uploadSession, uploadSession);
     const media = await fetch(BASE + result.url);
     assert.equal(media.status, 200);
     assert.equal(media.headers.get('content-type'), 'image/webp');
@@ -827,6 +834,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   await ok('mcp: the admin overview counts match the real data', async () => {
     const overview = (await call('GET', '/admin/overview')).j;
     const list = (await call('GET', '/admin/opportunities')).j as Json[];
+    assert.equal(overview.thumbnailStorage, BACKEND === 'mock' ? 'supabase' : 'local');
     assert.equal(overview.collections.opportunities.total, list.length);
     assert.equal(
       overview.collections.opportunities.published,
@@ -1022,6 +1030,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.equal(r.s, 200);
     assert.equal(r.j.ok, true);
     assert.equal(r.j.storage, BACKEND === 'mock' ? 'supabase' : 'local-file');
+    assert.equal(r.j.thumbnailStorage, BACKEND === 'mock' ? 'supabase' : 'local');
   });
   await ok('rate limit: suggestions are capped at 5 per hour per IP', async () => {
     const post = () =>

@@ -3,6 +3,7 @@ import {
   prepareThumbnail,
   readThumbnail,
   storeThumbnail,
+  thumbnailStorageMode,
 } from '@/server/media/thumbnail-storage';
 import { THUMBNAIL_MAX_INPUT_BYTES, isThumbnailKey } from '@/shared/lib/thumbnails';
 import type { ApiContext } from '../context';
@@ -48,7 +49,28 @@ export async function uploadOpportunityThumbnail({ request }: ApiContext): Promi
     const code = error instanceof Error ? error.message : 'invalid_thumbnail';
     throw fail(400, code, 'The image could not be processed');
   }
-  const stored = await storeThumbnail(prepared);
+  const storage = thumbnailStorageMode();
+  let stored;
+  try {
+    stored = await storeThumbnail(prepared);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    if (detail === 'thumbnail_storage_not_configured') {
+      throw fail(
+        503,
+        'not_configured',
+        'Supabase Storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY), then redeploy.',
+      );
+    }
+    const status = detail.match(/\b(\d{3})\b/)?.[1];
+    throw fail(
+      502,
+      'thumbnail_upload_failed',
+      `Could not store the thumbnail${status ? ` (${status})` : ''}. Check the Supabase Storage configuration and permissions.`,
+    );
+  }
+  const sessionHeader = request.headers.get('x-thumbnail-upload-session')?.trim() || '';
+  const uploadSession = /^[A-Za-z0-9_-]{8,80}$/.test(sessionHeader) ? sessionHeader : null;
   return jsonResponse(
     201,
     {
@@ -58,6 +80,8 @@ export async function uploadOpportunityThumbnail({ request }: ApiContext): Promi
       height: stored.height,
       bytes: stored.bytes.length,
       contentType: stored.contentType,
+      storage,
+      uploadSession,
     },
     NO_STORE,
   );
