@@ -3,11 +3,11 @@ import * as content from '@/server/content/content-service';
 import { prepareThumbnail, storeThumbnail } from '@/server/media/thumbnail-storage';
 import { THUMBNAIL_MAX_INPUT_BYTES, isThumbnailKey } from '@/shared/lib/thumbnails';
 import type { AiToken } from '@/server/ai/types';
-import type { ToolContext } from './collection-tools';
+import { denied, type ToolContext } from './collection-tools';
 
 type Args = Record<string, unknown>;
 
-const MAX_BASE64_LENGTH = Math.ceil(THUMBNAIL_MAX_INPUT_BYTES * 4 / 3) + 1024;
+const MAX_BASE64_LENGTH = Math.ceil((THUMBNAIL_MAX_INPUT_BYTES * 4) / 3) + 1024;
 
 function decodeImageBase64(value: unknown): Buffer {
   if (typeof value !== 'string' || !value.trim()) {
@@ -62,10 +62,11 @@ export async function uploadThumbnailTool(args: Args) {
 
 /** Retrieves the thumbnail reference of one opportunity without exposing the storage service key. */
 export async function getThumbnailTool(token: AiToken, args: Args) {
+  const access = token.permissions.collections.opportunities;
+  if (access.read === 'none') throw denied('read', 'opportunities');
   const id = String(args.id || '').trim();
   if (!id) throw new ToolError('id is required');
   const item = await content.get('opportunities', id);
-  const access = token.permissions.collections.opportunities;
   if (access.read === 'published' && !item.published) throw new ToolError('Not found');
   const key = String(item.thumbnail || '');
   return {

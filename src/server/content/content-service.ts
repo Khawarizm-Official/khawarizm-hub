@@ -22,11 +22,15 @@ export const newId = (prefix: string) =>
 /** The suggestions inbox is admin-only, so changing it never needs a public cache purge. */
 const isPublicCollection = (name: CollectionName) => name !== 'suggestions';
 
-/** Removes an obsolete storage object without ever failing the saved content operation. */
-async function removeThumbnailBestEffort(key: unknown): Promise<void> {
+/** Removes an obsolete storage object without ever failing the saved content operation.
+ * Shared keys are kept while any opportunity still references them. */
+export async function removeUnreferencedThumbnail(key: unknown): Promise<void> {
   if (!key) return;
+  const normalized = String(key);
   try {
-    await deleteThumbnail(String(key));
+    const opportunities = await db.list('opportunities');
+    if (opportunities.some((item) => String(item.thumbnail || '') === normalized)) return;
+    await deleteThumbnail(normalized);
   } catch (error) {
     console.error('thumbnail cleanup failed:', error);
   }
@@ -82,7 +86,7 @@ export async function update(
     const newKey = String(item.thumbnail || '');
     if (oldKey && oldKey !== newKey) {
       // The record is already safe; an orphaned object must never fail the content update.
-      await removeThumbnailBestEffort(oldKey);
+      await removeUnreferencedThumbnail(oldKey);
     }
   }
   if (isPublicCollection(name)) await purgePublicCache();
@@ -93,7 +97,7 @@ export async function remove(name: CollectionName, id: string): Promise<{ ok: tr
   const current = await get(name, id);
   if (!(await db.del(name, id))) throw fail(404, 'not_found', 'Item not found');
   if (name === 'opportunities' && current.thumbnail) {
-    await removeThumbnailBestEffort(current.thumbnail);
+    await removeUnreferencedThumbnail(current.thumbnail);
   }
   if (isPublicCollection(name)) await purgePublicCache();
   return { ok: true };

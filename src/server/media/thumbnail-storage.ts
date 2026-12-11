@@ -36,7 +36,7 @@ export interface StoredThumbnail extends PreparedThumbnail {
 
 const useLocalStorage = !!env.thumbnailDir || !(env.supabaseUrl && env.supabaseKey);
 const localRoot = path.resolve(
-  /* turbopackIgnore: true -- local fallback only; production uses Supabase Storage */
+  /* turbopackIgnore: true */
   env.thumbnailDir || path.join(process.cwd(), '.data', 'thumbnails'),
 );
 
@@ -158,10 +158,7 @@ export async function storeThumbnail(prepared: PreparedThumbnail): Promise<Store
   return {
     ...prepared,
     key,
-    url: `/api/media/${THUMBNAIL_BUCKET}/${key
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/')}`,
+    url: `/api/media/${THUMBNAIL_BUCKET}/${key.split('/').map(encodeURIComponent).join('/')}`,
   };
 }
 
@@ -189,7 +186,7 @@ export async function readThumbnail(key: string): Promise<ThumbnailObject | null
     };
   }
   try {
-    const bytes = await readFile(safeLocalPath(key));
+    const bytes = await readFileBytes(/* turbopackIgnore: true */ safeLocalPath(key));
     return { bytes, contentType: thumbnailContentType(key) };
   } catch {
     return null;

@@ -3,6 +3,7 @@ import type { CollectionPermissions, TokenPermissions } from '@/server/ai';
 import { collectionNames, collections, taxonomy, type FieldDefinition } from '@/shared/schema';
 import type { CollectionName } from '@/shared/types/domain';
 import { SERVER_INSTRUCTIONS, objectSchema, type McpTool } from './protocol';
+import { canPrepareThumbnail, canUploadThumbnail } from './thumbnail-permissions';
 
 /* MCP tools are GENERATED from the schema and FILTERED by the token's permissions. */
 
@@ -239,21 +240,23 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
   ];
   const opportunityAccess = permissions.collections.opportunities;
   const canReadOpportunities = opportunityAccess.read !== 'none';
-  const canWriteOpportunities =
-    (opportunityAccess.create !== 'deny' || opportunityAccess.update !== 'deny') &&
-    !opportunityAccess.denyFields.includes('thumbnail');
-  if (canReadOpportunities || canWriteOpportunities) {
+  const canPrepareOpportunityThumbnail = canPrepareThumbnail(opportunityAccess);
+  const canUploadOpportunityThumbnail = canUploadThumbnail(opportunityAccess);
+  if (canPrepareOpportunityThumbnail) {
     tools.push({
       name: 'prepare_opportunity_thumbnail',
       description:
         'Prepare an opportunity image before attaching it. Accepts a base64 image or data URL, crops it to 16:9, resizes it to 1200x675 and compresses it to WebP. Pass the returned image_base64 to upload_opportunity_thumbnail.',
-      inputSchema: objectSchema({
-        image_base64: {
-          type: 'string',
-          maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
-          description: 'Raw image bytes encoded as base64, or a data:image/... URL.',
+      inputSchema: objectSchema(
+        {
+          image_base64: {
+            type: 'string',
+            maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+            description: 'Raw image bytes encoded as base64, or a data:image/... URL.',
+          },
         },
-      }, ['image_base64']),
+        ['image_base64'],
+      ),
     });
   }
   if (canReadOpportunities) {
@@ -264,18 +267,22 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
       inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
     });
   }
-  if (canWriteOpportunities) {
+  if (canUploadOpportunityThumbnail) {
     tools.push({
       name: 'upload_opportunity_thumbnail',
       description:
         'Upload a prepared or raw opportunity image to secure storage. Returns a storage key for the thumbnail field. Use an empty thumbnail value to remove an image; omit thumbnail when updating unrelated fields to preserve it.',
-      inputSchema: objectSchema({
-        image_base64: {
-          type: 'string',
-          maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
-          description: 'The image_base64 returned by prepare_opportunity_thumbnail, or a raw base64 image.',
+      inputSchema: objectSchema(
+        {
+          image_base64: {
+            type: 'string',
+            maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+            description:
+              'The image_base64 returned by prepare_opportunity_thumbnail, or a raw base64 image.',
+          },
         },
-      }, ['image_base64']),
+        ['image_base64'],
+      ),
     });
   }
   for (const name of collectionNames) {

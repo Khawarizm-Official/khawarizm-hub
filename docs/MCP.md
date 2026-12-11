@@ -38,7 +38,7 @@ Thumbnails are optional and use the same `thumbnail` field as the admin form.
 3. Pass the key as `thumbnail` in `create_opportunity` / `update_opportunity`. Pass `thumbnail: ""` to remove it. **Omit `thumbnail` when changing unrelated fields**, so the existing image is preserved.
 4. `get_opportunity_thumbnail` retrieves the current key and same-origin media path.
 
-The image tools use the site's server-side Supabase credentials; the AI never receives a service key or direct storage URL. Tokens that deny the `thumbnail` field cannot upload images. Image uploads count as writes.
+The image tools use the site's server-side Supabase credentials; the AI never receives a service key or direct storage URL. Tokens that deny the `thumbnail` field cannot upload images. New uploads also require an immediate (`allow`) create or update permission, so approval-only tokens never store images outside the review queue. Image uploads count as writes.
 
 ## Review queue
 /admin → الذكاء الاصطناعي → قايمة المراجعة: every pending proposal shows what the AI wants (create / update / delete / settings), with the exact data. Approve applies it through the normal content layer; reject discards it. The nav badge shows how many are waiting.

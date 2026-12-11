@@ -401,11 +401,9 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   };
   let draftsTok: string, approvalTok: string, roTok: string;
   await ok('mcp: off by default (kill switch), then on', async () => {
-    const t = await mk(
-      'drafts-only',
-      perms({ create: 'allow', update: 'allow' }),
-      { limits: { perMinute: 60, writesPerDay: 50 } },
-    );
+    const t = await mk('drafts-only', perms({ create: 'allow', update: 'allow' }), {
+      limits: { perMinute: 60, writesPerDay: 50 },
+    });
     draftsTok = t.token;
     assert.equal((await rpc(draftsTok, 'ping')).s, 503);
     assert.equal((await call('PUT', '/admin/settings', { ai: { enabled: true } })).s, 200);
@@ -541,11 +539,20 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       id: created.data.item.id,
     });
     assert.equal(fetched.data.thumbnail, uploaded.data.key);
+    const duplicate = await call('POST', '/admin/opportunities', {
+      title: 'فرصة بصورة مكررة',
+      type: 'grant',
+      thumbnail: uploaded.data.key,
+    });
+    assert.equal(duplicate.s, 201);
     const removed = await tool(draftsTok, 'update_opportunity', {
       id: created.data.item.id,
       thumbnail: '',
     });
     assert.equal(removed.data.item.thumbnail, '');
+    assert.equal((await fetch(BASE + uploaded.data.url)).status, 200);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + duplicate.j.id)).s, 200);
+    assert.equal((await fetch(BASE + uploaded.data.url)).status, 404);
   });
   await ok(
     'mcp: validation error is returned to the AI; update cannot publish; delete tool absent',
@@ -641,6 +648,14 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
         perms({ create: 'approval', update: 'approval', delete: 'approval', publish: 'approval' }),
       )
     ).token;
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    assert.ok((await tool(approvalTok, 'upload_opportunity_thumbnail', { image_base64: png })).err);
+    assert.ok(
+      !(await rpc(approvalTok, 'tools/list')).j.result.tools.find(
+        (t: Json) => t.name === 'upload_opportunity_thumbnail',
+      ),
+    );
     const r = await tool(approvalTok, 'create_opportunity', {
       title: 'تنتظر الموافقة',
       type: 'course',
@@ -679,6 +694,13 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   await ok('mcp: read levels, denied fields, read-only token', async () => {
     roTok = (await mk('read-only', perms({ read: 'published' }))).token;
     assert.equal((await tool(roTok, 'list_opportunities')).data.total, 1);
+    const noReadTok = (await mk('no-read', perms({ read: 'none' }))).token;
+    assert.ok((await tool(noReadTok, 'get_opportunity_thumbnail', { id: 'any' })).err);
+    assert.ok(
+      !(await rpc(noReadTok, 'tools/list')).j.result.tools.find(
+        (t: Json) => t.name === 'get_opportunity_thumbnail',
+      ),
+    );
     assert.ok(
       (await rpc(roTok, 'tools/list')).j.result.tools.every(
         (t: Json) => !/^(create|update|delete)_/.test(t.name),
