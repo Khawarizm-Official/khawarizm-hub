@@ -1,5 +1,6 @@
 import { fail } from '@/server/api/http';
 import type { FieldDefinition } from '@/shared/schema';
+import { isThumbnailKey } from '@/shared/lib/thumbnails';
 
 /* Server-side validation and sanitizing driven by the schema. Unknown keys are dropped. */
 
@@ -49,6 +50,15 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
         throw new FieldError('رابط غير صالح (لازم يبدأ بـ https://)');
       }
       return url;
+    }
+    case 'image': {
+      const key = asText(value);
+      if (!key) return '';
+      if (key.startsWith('pending:')) {
+        throw new FieldError('الصورة لسه متحفظتش. دوس حفظ بعد القص.');
+      }
+      if (!isThumbnailKey(key)) throw new FieldError('مفتاح صورة غير صالح');
+      return key;
     }
     case 'date': {
       const date = asText(value);

@@ -1,0 +1,151 @@
+/* Opportunity cards: thumbnail, category fallback, meta hierarchy. */
+.opp-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 16px;
+  --cat: var(--cat-grant);
+}
+.opp-card--grant {
+  --cat: var(--cat-grant);
+}
+.opp-card--competition {
+  --cat: var(--cat-competition);
+}
+.opp-card--course {
+  --cat: var(--cat-course);
+}
+.opp-card--workshop {
+  --cat: var(--cat-workshop);
+}
+.opp-card--internship {
+  --cat: var(--cat-internship);
+}
+.opp-card--job {
+  --cat: var(--cat-job);
+}
+.opp-card--volunteering {
+  --cat: var(--cat-volunteering);
+}
+.opp-card__media {
+  position: relative;
+  margin: 10px 10px 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 14px 12px 16px 10px;
+  background: var(--c-blue);
+  isolation: isolate;
+}
+.opp-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.opp-card__fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--cat);
+  background:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--cat) 28%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(160deg, var(--white), color-mix(in srgb, var(--cat) 22%, var(--paper)));
+}
+.opp-card__fallback svg {
+  opacity: 0.92;
+}
+.opp-card__badge {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  z-index: 1;
+  box-shadow: -3px 3px 0 var(--ink);
+}
+.opp-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px 0;
+  flex: 1;
+}
+.opp-card__title {
+  margin: 4px 0 0;
+}
+.opp-card__org,
+.opp-card__deadline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-soft);
+  font: 400 var(--fs-small) / var(--lh-small) var(--font-body);
+}
+.opp-card__org svg,
+.opp-card__deadline svg {
+  flex-shrink: 0;
+}
+.opp-card__tags {
+  margin-top: auto;
+  padding-top: 8px;
+  --cluster: 8px;
+}
+.opp-card__more {
+  margin-top: 4px;
+  color: var(--blue);
+}
+.opp-card:hover .opp-card__more {
+  text-decoration: underline;
+}
+.opp-card:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.opp-hero {
+  overflow: hidden;
+  padding: 0;
+  margin-bottom: 44px;
+}
+.opp-hero__media {
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  overflow: hidden;
+  border-bottom: var(--bw) solid var(--ink);
+  background: color-mix(in srgb, var(--cat, var(--cat-grant)) 18%, var(--white));
+}
+.opp-hero__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.opp-hero__fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 180px;
+  color: var(--cat, var(--cat-grant));
+}
+.opp-hero__body {
+  padding: 28px 36px 32px;
+}
+
+@media (max-width: 820px) {
+  .opp-hero__body {
+    padding: 22px;
+  }
+  .opp-hero__media {
+    max-height: 220px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opp-card:hover .opp-card__more {
+    text-decoration: none;
+  }
+}

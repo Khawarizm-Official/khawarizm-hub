@@ -70,6 +70,14 @@ function fieldProperty(field: FieldDefinition) {
       return { type: 'string', description: description + ' (YYYY-MM-DD or empty)' };
     case 'url':
       return { type: 'string', description: description + ' (https:// URL or empty)' };
+    case 'image':
+      return {
+        type: 'string',
+        maxLength: field.max || DEFAULT_TEXT_MAX,
+        description:
+          description +
+          ' Storage key from upload_opportunity_thumbnail, or empty to remove. Omit on update to keep the current image. Never invent a URL.',
+      };
     default:
       return { type: 'string', maxLength: field.max || DEFAULT_TEXT_MAX, description };
   }

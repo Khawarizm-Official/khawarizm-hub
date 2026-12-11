@@ -3,6 +3,7 @@ import {
   boolField,
   dateField,
   defineCollection,
+  imageField,
   linesField,
   publishedField,
   selectField,
@@ -51,6 +52,10 @@ export const opportunities = defineCollection<Opportunity>({
       group: 'basic',
       max: 1500,
       placeholder: 'فقرة قصيرة تشرح الفرصة لأي حد يقرأها لأول مرة',
+    }),
+    imageField('thumbnail', 'صورة الكارت (اختياري)', {
+      group: 'basic',
+      hint: 'مش إجبارية. انسخ صورة بـ Ctrl+V أو ارفع ملف، قصّها، وهتتحفظ لما تدوس حفظ. من غير صورة بنعرض غلاف حسب النوع.',
     }),
     selectField('status', 'الحالة', {
       group: 'status',

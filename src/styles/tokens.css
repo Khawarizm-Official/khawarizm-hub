@@ -16,6 +16,17 @@
   --c-pink: #ffe3e3;
   --c-purple: #e5dbff;
   --c-teal: #c3fae8;
+  --c-orange: #ffe0c2;
+  --c-coral: #ffd4c8;
+  --c-navy: #cdd8ee;
+  /* Distinct category accents (chips stay pastel; media/fallbacks use these). */
+  --cat-grant: #1971c2;
+  --cat-competition: #e8590c;
+  --cat-course: #7048e8;
+  --cat-workshop: #0c8599;
+  --cat-internship: #2f9e44;
+  --cat-job: #0b1f44;
+  --cat-volunteering: #e64980;
   --night: #0b1f44;
   --night-line: #3c5a8c;
   --night-text: #dce5ee;

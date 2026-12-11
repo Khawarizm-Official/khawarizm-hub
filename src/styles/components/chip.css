@@ -38,6 +38,35 @@
   background: var(--ink);
   color: var(--gold);
 }
+/* Category chips keep their own colour when selected (filters + admin type). */
+.choice input:checked + .chip.bg-blue {
+  background: var(--c-blue);
+  color: var(--ink);
+}
+.choice input:checked + .chip.bg-orange {
+  background: var(--c-orange);
+  color: var(--ink);
+}
+.choice input:checked + .chip.bg-purple {
+  background: var(--c-purple);
+  color: var(--ink);
+}
+.choice input:checked + .chip.bg-teal {
+  background: var(--c-teal);
+  color: var(--ink);
+}
+.choice input:checked + .chip.bg-green {
+  background: var(--c-green);
+  color: var(--ink);
+}
+.choice input:checked + .chip.bg-navy {
+  background: var(--c-navy);
+  color: var(--ink);
+}
+.choice input:checked + .chip.bg-coral {
+  background: var(--c-coral);
+  color: var(--ink);
+}
 .choice input:focus-visible + .chip {
   outline: 3px solid var(--blue);
   outline-offset: 2px;

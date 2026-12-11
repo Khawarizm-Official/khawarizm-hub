@@ -41,6 +41,8 @@ export type Opportunity = ItemBase & {
   notes: string;
   applyUrl: string;
   sourceVideoUrl: string;
+  /** Storage key of an optional card image; empty when the category fallback should be used. */
+  thumbnail: string;
   featured: boolean;
   published: boolean;
 };
