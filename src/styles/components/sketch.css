@@ -40,6 +40,15 @@
 .fill-teal {
   --fill: var(--c-teal);
 }
+.fill-orange {
+  --fill: var(--c-orange);
+}
+.fill-coral {
+  --fill: var(--c-coral);
+}
+.fill-navy {
+  --fill: var(--c-navy);
+}
 .fill-gold {
   --fill: var(--gold);
 }
@@ -66,6 +75,15 @@
 }
 .bg-teal {
   background: var(--c-teal);
+}
+.bg-orange {
+  background: var(--c-orange);
+}
+.bg-coral {
+  background: var(--c-coral);
+}
+.bg-navy {
+  background: var(--c-navy);
 }
 .pad {
   padding: 22px;

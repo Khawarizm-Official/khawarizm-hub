@@ -1,7 +1,16 @@
 import type { IconName } from '@/shared/icons';
 
 export type FieldType =
-  'text' | 'textarea' | 'lines' | 'url' | 'date' | 'number' | 'select' | 'bool';
+  | 'text'
+  | 'textarea'
+  | 'lines'
+  | 'url'
+  | 'date'
+  | 'number'
+  | 'select'
+  | 'bool'
+  | 'image'
+  | 'images';
 
 /** One editable field. Drives validation, the admin form and the AI (MCP) tool schemas. */
 export interface FieldDefinition<Key extends string = string> {
@@ -78,6 +87,14 @@ export const numberField = <Key extends string>(key: Key, label: string, options
 
 export const boolField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
   buildField(key, label, 'bool', options);
+
+/** Optional image stored as a storage key (empty string = no image). */
+export const imageField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'image', { max: 200, ...options });
+
+/** Optional ordered list of private image storage keys. */
+export const imagesField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'images', { max: 200, maxItems: 6, ...options });
 
 export const selectField = <Key extends string>(
   key: Key,

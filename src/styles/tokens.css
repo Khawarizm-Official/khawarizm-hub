@@ -11,11 +11,22 @@
   --blue: #1971c2;
   --line-soft: #8299b5;
   --c-yellow: #fff3bf;
-  --c-blue: #d0ebff;
-  --c-green: #d3f9d8;
+  --c-blue: #dbeafe;
+  --c-green: #dcfce7;
   --c-pink: #ffe3e3;
-  --c-purple: #e5dbff;
-  --c-teal: #c3fae8;
+  --c-purple: #ede9fe;
+  --c-teal: #ccfbf1;
+  --c-orange: #ffedd5;
+  --c-coral: #ffe4e6;
+  --c-navy: #dbe4f5;
+  /* Distinct category accents (mirrors src/shared/config/category-colors.ts). */
+  --cat-grant: #2563eb;
+  --cat-competition: #f97316;
+  --cat-course: #8b5cf6;
+  --cat-workshop: #0d9488;
+  --cat-internship: #16a34a;
+  --cat-job: #1e3a8a;
+  --cat-volunteering: #f43f5e;
   --night: #0b1f44;
   --night-line: #3c5a8c;
   --night-text: #dce5ee;

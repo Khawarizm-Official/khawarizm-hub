@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createPostgrestMock } from './mock-postgrest';
+import { buildApiBundle } from '@/server/content/public-bundle';
+import type { RawPublicBundle } from '@/server/db/types';
 import { parseFeed, parseVideoId } from '@/server/youtube';
 
 // Test responses are asserted at runtime, so their shape is deliberately loose.
@@ -19,7 +21,7 @@ const BACKEND = process.env.TEST_BACKEND === 'mock' ? 'mock' : 'file',
   MOCKPORT = 3990 + Math.floor(Math.random() * 9),
   SB =
     BACKEND === 'mock'
-      ? { url: 'http://localhost:' + MOCKPORT, key: 'test-secret-key' }
+      ? { url: 'http://localhost:' + MOCKPORT, key: 'sb_secret_test-key' }
       : { url: '', key: '' };
 const mock = BACKEND === 'mock' ? createPostgrestMock(MOCKPORT, SB.key) : null;
 console.log(
@@ -32,6 +34,7 @@ const env = Object.assign({}, process.env, {
   ADMIN_PASSWORD: 'pw-for-tests-123',
   SESSION_SECRET: 'x'.repeat(32),
   HUB_DATA_FILE: path.join(tmp, '.data', 'store.json'),
+  HUB_THUMBNAIL_DIR: BACKEND === 'mock' ? '' : path.join(tmp, '.data', 'thumbnails'),
   UPSTASH_REDIS_REST_URL: '',
   UPSTASH_REDIS_REST_TOKEN: '',
   SUPABASE_URL: SB.url,
@@ -122,6 +125,34 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       403,
     ),
   );
+  let adminThumbnailKey: Json;
+  await ok('admin thumbnail upload + public media proxy', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const form = new FormData();
+    form.append('file', new Blob([png], { type: 'image/png' }), 'thumbnail.png');
+    const uploadSession = crypto.randomUUID();
+    const upload = await fetch(BASE + '/api/admin/media/opportunity-thumbnails', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        'X-Hub-Admin': '1',
+        'X-Thumbnail-Upload-Session': uploadSession,
+      },
+      body: form,
+    });
+    assert.equal(upload.status, 201);
+    const result = (await upload.json()) as Json;
+    adminThumbnailKey = result.key;
+    assert.ok(result.key.startsWith('opportunities/'));
+    assert.equal(result.storage, BACKEND === 'mock' ? 'supabase' : 'local');
+    assert.equal(result.uploadSession, uploadSession);
+    const media = await fetch(BASE + result.url);
+    assert.equal(media.status, 200);
+    assert.equal(media.headers.get('content-type'), 'image/webp');
+  });
   let id: Json;
   await ok('create opportunity (draft)', async () => {
     const r = await call('POST', '/admin/opportunities', {
@@ -129,10 +160,12 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       type: 'grant',
       deadline: '2020-01-01',
       eligibility: 'شرط 1\nشرط 2',
+      gallery: [adminThumbnailKey],
       applyUrl: 'https://example.com',
     });
     assert.equal(r.s, 201);
     assert.deepEqual(r.j.eligibility, ['شرط 1', 'شرط 2']);
+    assert.deepEqual(r.j.gallery, [adminThumbnailKey]);
     assert.equal(r.j.published, false);
     id = r.j.id;
   });
@@ -149,15 +182,154 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       422,
     );
     assert.equal((await call('POST', '/admin/opportunities', { type: 'grant' })).s, 422);
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'grant',
+          gallery: ['not-a-private-image-key'],
+        })
+      ).s,
+      422,
+    );
+    // A gallery must be an array of stored keys, never a bare string or a temporary value.
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'grant',
+          gallery: adminThumbnailKey,
+        })
+      ).s,
+      422,
+    );
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'grant',
+          gallery: ['pending:abc'],
+        })
+      ).s,
+      422,
+    );
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'grant',
+          gallery: ['unprepared:gallery:1'],
+        })
+      ).s,
+      422,
+    );
+    // Seven different images are too many (the limit counts unique keys).
+    assert.equal(
+      (
+        await call('POST', '/admin/opportunities', {
+          title: 'x',
+          type: 'grant',
+          gallery: [
+            'opportunities/g1.webp',
+            'opportunities/g2.webp',
+            'opportunities/g3.webp',
+            'opportunities/g4.webp',
+            'opportunities/g5.webp',
+            'opportunities/g6.webp',
+            'opportunities/g7.webp',
+          ],
+        })
+      ).s,
+      422,
+    );
   });
   await ok('draft is not public', async () =>
     assert.equal((await call('GET', '/public')).j.opportunities.length, 0),
   );
-  await ok('publish -> public; expired open -> ended', async () => {
+  await ok('publish -> public; expired open -> ended; gallery normalization', async () => {
     assert.equal((await call('PUT', '/admin/opportunities/' + id, { published: true })).s, 200);
     const o = (await call('GET', '/public')).j.opportunities;
     assert.equal(o.length, 1);
     assert.equal(o[0].status, 'ended');
+    assert.deepEqual(o[0].gallery, [adminThumbnailKey]);
+    // Duplicates are stored once and the gallery never holds more than six images.
+    const six = [
+      'opportunities/g1.webp',
+      'opportunities/g2.webp',
+      'opportunities/g3.webp',
+      'opportunities/g4.webp',
+      'opportunities/g5.webp',
+      'opportunities/g6.webp',
+    ];
+    const expanded = await call('PUT', '/admin/opportunities/' + id, {
+      gallery: [...six, six[0], six[1]],
+    });
+    assert.equal(expanded.s, 200);
+    assert.deepEqual(expanded.j.gallery, six);
+    assert.deepEqual((await call('GET', '/public')).j.opportunities[0].gallery, six);
+    // An empty list removes every extra image.
+    const cleared = await call('PUT', '/admin/opportunities/' + id, { gallery: [] });
+    assert.equal(cleared.s, 200);
+    assert.deepEqual(cleared.j.gallery, []);
+    assert.deepEqual((await call('GET', '/public')).j.opportunities[0].gallery, []);
+    // Legacy rows (saved before galleries existed, or with stale keys) are normalized publicly.
+    const legacyBase = {
+      published: true,
+      type: 'grant',
+      status: 'open',
+      country: 'online',
+      funding: 'free',
+      title: 'سجل قديم',
+      org: '',
+      deadline: '',
+      deadlineStatus: 'none',
+      summary: '',
+      eligibility: [],
+      benefits: [],
+      steps: [],
+      notes: '',
+      applyUrl: '',
+      sourceVideoUrl: '',
+      thumbnail: '',
+      featured: false,
+    };
+    const raw: RawPublicBundle = {
+      settings: {},
+      opportunities: [
+        { ...legacyBase, id: 'opp-legacy' },
+        {
+          ...legacyBase,
+          id: 'opp-legacy-gallery',
+          gallery: [
+            'not-a-key',
+            'opportunities/legacy-1.webp',
+            'opportunities/legacy-1.webp',
+            'opportunities/legacy-2.webp',
+            'opportunities/legacy-3.webp',
+            'opportunities/legacy-4.webp',
+            'opportunities/legacy-5.webp',
+            'opportunities/legacy-6.webp',
+            'opportunities/legacy-7.webp',
+          ],
+        },
+      ],
+      courses: [],
+      groups: [],
+      activities: [],
+    };
+    const bundle = buildApiBundle(raw);
+    assert.deepEqual(bundle.opportunities.find((item) => item.id === 'opp-legacy')?.gallery, []);
+    assert.deepEqual(
+      bundle.opportunities.find((item) => item.id === 'opp-legacy-gallery')?.gallery,
+      [
+        'opportunities/legacy-1.webp',
+        'opportunities/legacy-2.webp',
+        'opportunities/legacy-3.webp',
+        'opportunities/legacy-4.webp',
+        'opportunities/legacy-5.webp',
+        'opportunities/legacy-6.webp',
+      ],
+    );
   });
   await ok('opportunities: internship/job + missing deadline status + notes', async () => {
     const internship = await call('POST', '/admin/opportunities', {
@@ -328,6 +500,10 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   await ok('delete + logout', async () => {
     assert.equal((await call('DELETE', '/admin/opportunities/' + id)).s, 200);
     assert.equal((await call('GET', '/public')).j.opportunities.length, 0);
+    assert.equal(
+      (await fetch(BASE + '/api/media/opportunity-thumbnails/' + adminThumbnailKey)).status,
+      404,
+    );
     await call('POST', '/auth/logout');
     cookie = '';
     assert.equal((await call('GET', '/admin/overview')).s, 401);
@@ -381,7 +557,9 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   };
   let draftsTok: string, approvalTok: string, roTok: string;
   await ok('mcp: off by default (kill switch), then on', async () => {
-    const t = await mk('drafts-only', perms({ create: 'allow', update: 'allow' }));
+    const t = await mk('drafts-only', perms({ create: 'allow', update: 'allow' }), {
+      limits: { perMinute: 60, writesPerDay: 50 },
+    });
     draftsTok = t.token;
     assert.equal((await rpc(draftsTok, 'ping')).s, 503);
     assert.equal((await call('PUT', '/admin/settings', { ai: { enabled: true } })).s, 200);
@@ -406,6 +584,8 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     });
     assert.equal(i.j.result.protocolVersion, '2025-06-18');
     assert.ok(i.j.result.instructions);
+    assert.match(i.j.result.instructions, /description\/details field/i);
+    assert.match(i.j.result.instructions, /summary.*eligibility.*benefits.*steps/i);
     const nr = await fetch(BASE + '/api/mcp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + draftsTok },
@@ -419,14 +599,19 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       'create_opportunity',
       'get_my_permissions',
       'get_opportunity',
+      'get_opportunity_thumbnail',
       'get_schema',
       'list_opportunities',
+      'prepare_opportunity_thumbnail',
       'update_opportunity',
+      'upload_opportunity_thumbnail',
     ]);
     const schema = (await tool(draftsTok, 'get_schema')).data;
     const fields = schema.collections.opportunities.fields as Json[];
     const typeField = fields.find((field) => field.key === 'type');
     const deadlineField = fields.find((field) => field.key === 'deadlineStatus');
+    const summaryField = fields.find((field) => field.key === 'summary');
+    const galleryField = fields.find((field) => field.key === 'gallery');
     assert.ok(typeField.options.internship && typeField.options.job);
     assert.equal(typeField.options.volunteering, 'تطوع');
     assert.equal(schema.taxonomy.typesEn.volunteering, 'Volunteering');
@@ -438,6 +623,10 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       'unknown',
     ]);
     assert.equal(schema.taxonomy.deadlineStatuses.not_announced, 'الموعد غير معلن');
+    assert.equal(summaryField.max, 600);
+    assert.equal(galleryField.type, 'images');
+    assert.equal(galleryField.maxItems, 6);
+    assert.ok(schema.rules.some((rule: string) => /description\/details field/i.test(rule)));
 
     // The tools clients actually receive must expose the same values (not just get_schema).
     const listed = (await rpc(draftsTok, 'tools/list')).j.result.tools as Json[];
@@ -461,6 +650,9 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
         'none',
       ]);
       assert.equal(t.inputSchema.properties.notes.type, 'string');
+      assert.equal(t.inputSchema.properties.gallery.type, 'array');
+      assert.equal(t.inputSchema.properties.gallery.items.type, 'string');
+      assert.equal(t.inputSchema.properties.gallery.maxItems, 6);
     }
     assert.ok(createTool.inputSchema.required.includes('deadlineStatus'));
   });
@@ -484,6 +676,61 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       assert.equal((await call('GET', '/public')).j.opportunities.length, 0);
     },
   );
+  await ok('mcp: thumbnail prepare/upload/attach/preserve/remove workflow', async () => {
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const prepared = await tool(draftsTok, 'prepare_opportunity_thumbnail', {
+      image_base64: png,
+    });
+    assert.ok(!prepared.err, prepared.text);
+    assert.equal(prepared.data.contentType, 'image/webp');
+    assert.equal(prepared.data.width, 1200);
+    const uploaded = await tool(draftsTok, 'upload_opportunity_thumbnail', {
+      image_base64: prepared.data.image_base64,
+    });
+    assert.ok(!uploaded.err, uploaded.text);
+    assert.ok(uploaded.data.key.startsWith('opportunities/'));
+    const created = await tool(draftsTok, 'create_opportunity', {
+      title: 'فرصة بصورة',
+      type: 'grant',
+      thumbnail: uploaded.data.key,
+    });
+    assert.ok(!created.err, created.text);
+    assert.equal(created.data.item.thumbnail, uploaded.data.key);
+    const preserved = await tool(draftsTok, 'update_opportunity', {
+      id: created.data.item.id,
+      org: 'جهة بعد التعديل',
+    });
+    assert.equal(preserved.data.item.thumbnail, uploaded.data.key);
+    const fetched = await tool(draftsTok, 'get_opportunity_thumbnail', {
+      id: created.data.item.id,
+    });
+    assert.equal(fetched.data.thumbnail, uploaded.data.key);
+    const duplicate = await call('POST', '/admin/opportunities', {
+      title: 'فرصة بصورة مكررة',
+      type: 'grant',
+      gallery: [uploaded.data.key],
+    });
+    assert.equal(duplicate.s, 201);
+    assert.deepEqual(duplicate.j.gallery, [uploaded.data.key]);
+    const galleryFetched = await tool(draftsTok, 'get_opportunity_thumbnail', {
+      id: duplicate.j.id,
+    });
+    assert.deepEqual(galleryFetched.data.gallery, [uploaded.data.key]);
+    const galleryPreserved = await call('PUT', '/admin/opportunities/' + duplicate.j.id, {
+      org: 'جهة معرض الصور',
+    });
+    assert.deepEqual(galleryPreserved.j.gallery, [uploaded.data.key]);
+    const removed = await tool(draftsTok, 'update_opportunity', {
+      id: created.data.item.id,
+      thumbnail: '',
+    });
+    assert.equal(removed.data.item.thumbnail, '');
+    // The same key is still referenced by the other record's gallery.
+    assert.equal((await fetch(BASE + uploaded.data.url)).status, 200);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + duplicate.j.id)).s, 200);
+    assert.equal((await fetch(BASE + uploaded.data.url)).status, 404);
+  });
   await ok(
     'mcp: validation error is returned to the AI; update cannot publish; delete tool absent',
     async () => {
@@ -578,6 +825,14 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
         perms({ create: 'approval', update: 'approval', delete: 'approval', publish: 'approval' }),
       )
     ).token;
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    assert.ok((await tool(approvalTok, 'upload_opportunity_thumbnail', { image_base64: png })).err);
+    assert.ok(
+      !(await rpc(approvalTok, 'tools/list')).j.result.tools.find(
+        (t: Json) => t.name === 'upload_opportunity_thumbnail',
+      ),
+    );
     const r = await tool(approvalTok, 'create_opportunity', {
       title: 'تنتظر الموافقة',
       type: 'course',
@@ -616,6 +871,13 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   await ok('mcp: read levels, denied fields, read-only token', async () => {
     roTok = (await mk('read-only', perms({ read: 'published' }))).token;
     assert.equal((await tool(roTok, 'list_opportunities')).data.total, 1);
+    const noReadTok = (await mk('no-read', perms({ read: 'none' }))).token;
+    assert.ok((await tool(noReadTok, 'get_opportunity_thumbnail', { id: 'any' })).err);
+    assert.ok(
+      !(await rpc(noReadTok, 'tools/list')).j.result.tools.find(
+        (t: Json) => t.name === 'get_opportunity_thumbnail',
+      ),
+    );
     assert.ok(
       (await rpc(roTok, 'tools/list')).j.result.tools.every(
         (t: Json) => !/^(create|update|delete)_/.test(t.name),
@@ -640,6 +902,34 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
           applyUrl: 'https://example.com',
         })
       ).err,
+    );
+    // A token that may write only the gallery still gets the image tools, without the cover field.
+    const galleryTok = (
+      await mk(
+        'gallery-only',
+        perms({ create: 'allow', update: 'allow', denyFields: ['thumbnail'] }),
+      )
+    ).token;
+    const galleryTools = (await rpc(galleryTok, 'tools/list')).j.result.tools as Json[];
+    assert.ok(galleryTools.find((t: Json) => t.name === 'upload_opportunity_thumbnail'));
+    const galleryCreate = galleryTools.find((t: Json) => t.name === 'create_opportunity');
+    assert.ok(galleryCreate.inputSchema.properties.gallery);
+    assert.ok(!galleryCreate.inputSchema.properties.thumbnail);
+    assert.ok(
+      (await tool(galleryTok, 'create_opportunity', { title: 'x', type: 'grant', thumbnail: 'a' }))
+        .err,
+    );
+    // Denying both image fields hides the upload tool completely.
+    const noImagesTok = (
+      await mk(
+        'no-images',
+        perms({ create: 'allow', update: 'allow', denyFields: ['thumbnail', 'gallery'] }),
+      )
+    ).token;
+    assert.ok(
+      !(await rpc(noImagesTok, 'tools/list')).j.result.tools.find(
+        (t: Json) => t.name === 'upload_opportunity_thumbnail',
+      ),
     );
   });
   await ok('mcp: settings groups, daily write quota, revoke, expiry, audit log', async () => {
@@ -742,6 +1032,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
   await ok('mcp: the admin overview counts match the real data', async () => {
     const overview = (await call('GET', '/admin/overview')).j;
     const list = (await call('GET', '/admin/opportunities')).j as Json[];
+    assert.equal(overview.thumbnailStorage, BACKEND === 'mock' ? 'supabase' : 'local');
     assert.equal(overview.collections.opportunities.total, list.length);
     assert.equal(
       overview.collections.opportunities.published,
@@ -937,6 +1228,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.equal(r.s, 200);
     assert.equal(r.j.ok, true);
     assert.equal(r.j.storage, BACKEND === 'mock' ? 'supabase' : 'local-file');
+    assert.equal(r.j.thumbnailStorage, BACKEND === 'mock' ? 'supabase' : 'local');
   });
   await ok('rate limit: suggestions are capped at 5 per hour per IP', async () => {
     const post = () =>

@@ -2,7 +2,7 @@
 
 ## Data
 `src/server/db/` is the only file that knows where data lives. Supabase Postgres through its REST API (PostgREST), plain `fetch`, no SDK, no dependencies.
-Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`, the OAuth code table in `supabase/migrations/20261207000000_oauth.sql`, the deadline-status backfill in `supabase/migrations/20261208000000_deadline_status.sql`, and the volunteering-category guard in `supabase/migrations/20261210000000_volunteering_category.sql` (run all four once in the Supabase SQL editor).
+Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`, the OAuth code table in `supabase/migrations/20261207000000_oauth.sql`, the deadline-status backfill in `supabase/migrations/20261208000000_deadline_status.sql`, the volunteering-category guard in `supabase/migrations/20261210000000_volunteering_category.sql`, and the private thumbnail bucket in `supabase/migrations/20261211000000_opportunity_thumbnails.sql` (run all five once in the Supabase SQL editor).
 
 | Table | Holds |
 |---|---|
@@ -12,9 +12,17 @@ Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`
 | `hub_oauth_codes` | one-time OAuth authorization codes for MCP (SHA-256 + expiry, `20261207000000_oauth.sql`) |
 | `hub_rate_limits` + `hub_rate_limit()` | atomic rate limiting (login, suggestions, MCP) |
 | `hub_public_bundle()` | the whole public site in ONE round trip |
+| Storage bucket `opportunity-thumbnails` | private 16:9 WebP card images; uploaded/read only by the server and exposed publicly through `/api/media/opportunity-thumbnails/*` |
 
-Security: the browser never talks to Supabase. Only the server uses `SUPABASE_SERVICE_ROLE_KEY` (or a new `sb_secret_...` key). RLS is on with no policies and the functions are revoked from `anon`/`authenticated`, so even the public anon key can read nothing.
-Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the Vercel Marketplace integration sets both). Without them: local `.data/db.json` in dev; ephemeral `/tmp` on Vercel (admin shows a red warning).
+### Opportunity thumbnails
+- Run `supabase/migrations/20261211000000_opportunity_thumbnails.sql`. It creates a **private** bucket (8 MB limit; JPG/PNG/WebP/GIF accepted on input). There are deliberately no `anon`/`authenticated` storage policies.
+- `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) is server-only. The admin upload endpoint stores the image, and the public media route proxies it with a 7-day cache header.
+- The frontend crops, resizes and compresses to 1200×675 WebP before upload; the server validates the real image bytes and repeats the safe resize/compression step.
+- The opportunity record keeps only the storage key in `hub_items.data.thumbnail`. Existing records without the field continue to use the category fallback.
+- Without Supabase, local development stores the same keys under `.data/thumbnails` (override with `HUB_THUMBNAIL_DIR`). On Vercel, thumbnails always require Supabase Storage; the local override is ignored so images cannot disappear into an ephemeral filesystem.
+
+Security: the browser never talks to Supabase. Only the server uses `SUPABASE_SERVICE_ROLE_KEY` (or a new `sb_secret_...` key). New `sb_secret_...` keys are sent in the `apikey` header only; legacy JWT service-role keys also use `Authorization: Bearer`. RLS is on with no policies and the functions are revoked from `anon`/`authenticated`, so even the public anon key can read nothing.
+Env: `SUPABASE_URL`, plus `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` (the Vercel Marketplace integration sets both). Without them: local `.data/db.json` in dev; ephemeral `/tmp` on Vercel (admin shows a red warning).
 Old Upstash data: `node scripts/migrate-to-supabase.ts` (idempotent; `--dry` first; `--file old-store.json` for a local file).
 Region: pick the Vercel function region closest to the Supabase region (e.g. Supabase eu-central-1 -> add `"regions": ["fra1"]` to `vercel.json`).
 
@@ -29,6 +37,7 @@ Region: pick the Vercel function region closest to the Supabase region (e.g. Sup
 
 ## Verify after deploy (2 minutes)
 1. `/api/health` -> `{"ok":true,"storage":"supabase"}`.
-2. `/admin` -> the red "storage is temporary" note is gone.
-3. Publish an item, then reload `/opportunities`: it must show right away (if it only shows after ~5 min, the purge is not working: check the function logs for "cache purge failed").
-4. `curl -sI https://<site>/api/public` twice: second response `x-vercel-cache: HIT` (or STALE).
+2. `/admin` -> the red "storage is temporary" note is gone, and the thumbnail storage note says Supabase Storage.
+3. Edit an opportunity, choose an image, click **قص وتحسين**, then **حفظ**. The drawer shows upload progress and a short upload-session ID; the response must report `storage: "supabase"`.
+4. Publish an item, then reload `/opportunities`: it must show right away (if it only shows after ~5 min, the purge is not working: check the function logs for "cache purge failed").
+5. `curl -sI https://<site>/api/public` twice: second response `x-vercel-cache: HIT` (or STALE).

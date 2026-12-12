@@ -5,15 +5,6 @@
 .card__title {
   margin-block: 12px;
 }
-.opp-card__top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.opp-card__tags {
-  margin-top: 12px;
-  --cluster: 8px;
-}
 .opp-card__link {
   color: var(--ink);
   text-decoration: none;

@@ -1,6 +1,7 @@
 import { fail } from '@/server/api/http';
 import { purgePublicCache } from '@/server/cache/purge';
 import { db } from '@/server/db';
+import { deleteThumbnail } from '@/server/media/thumbnail-storage';
 import type { SettingsPatch, StoredItem } from '@/server/db/types';
 import { byDate, byOrder } from '@/shared/lib/sort';
 import { collections, isCollectionName, schema, settings as settingsSchema } from '@/shared/schema';
@@ -20,6 +21,40 @@ export const newId = (prefix: string) =>
 
 /** The suggestions inbox is admin-only, so changing it never needs a public cache purge. */
 const isPublicCollection = (name: CollectionName) => name !== 'suggestions';
+
+/** Every private image key referenced by one stored opportunity. */
+function referencedImageKeys(item: StoredItem): string[] {
+  const gallery = Array.isArray(item.gallery) ? item.gallery : [];
+  return [String(item.thumbnail || ''), ...gallery.map(String)].filter(Boolean);
+}
+
+/** Removes obsolete storage objects without ever failing the saved content operation.
+ * Shared keys are kept while any opportunity still references them in either image field. */
+export async function removeUnreferencedThumbnails(keys: readonly unknown[]): Promise<void> {
+  const normalized = [
+    ...new Set(
+      keys
+        .map(String)
+        .map((key) => key.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!normalized.length) return;
+  try {
+    const opportunities = await db.list('opportunities');
+    const referenced = new Set(opportunities.flatMap(referencedImageKeys));
+    await Promise.all(
+      normalized.filter((key) => !referenced.has(key)).map((key) => deleteThumbnail(key)),
+    );
+  } catch (error) {
+    console.error('thumbnail cleanup failed:', error);
+  }
+}
+
+/** Removes one obsolete image key when no opportunity still references it. */
+export async function removeUnreferencedThumbnail(key: unknown): Promise<void> {
+  await removeUnreferencedThumbnails([key]);
+}
 
 /** Validates a collection name that came from a URL; throws 404 for an unknown one. */
 export function assertCollection(name: string | undefined): CollectionName {
@@ -66,12 +101,24 @@ export async function update(
     updatedAt: now(),
   };
   await db.put(name, item);
+  if (name === 'opportunities') {
+    const oldKeys = referencedImageKeys(current);
+    const newKeys = new Set(referencedImageKeys(item));
+    const removed = oldKeys.filter((key) => !newKeys.has(key));
+    // The record is already safe; an orphaned object must never fail the content update.
+    if (removed.length) await removeUnreferencedThumbnails(removed);
+  }
   if (isPublicCollection(name)) await purgePublicCache();
   return item;
 }
 
 export async function remove(name: CollectionName, id: string): Promise<{ ok: true }> {
+  const current = await get(name, id);
   if (!(await db.del(name, id))) throw fail(404, 'not_found', 'Item not found');
+  if (name === 'opportunities') {
+    const keys = referencedImageKeys(current);
+    if (keys.length) await removeUnreferencedThumbnails(keys);
+  }
   if (isPublicCollection(name)) await purgePublicCache();
   return { ok: true };
 }

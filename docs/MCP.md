@@ -22,13 +22,38 @@ Rules enforced by the server (not by the AI's good behavior):
 - `tools/list` only shows tools the token may use, and every `tools/call` re-checks permissions.
 - Publishing: with `publish = deny`, a create/update that asks for `published: true` is saved as a **draft** and the AI is told so. With `approval`, the item is saved as a draft and a *publish proposal* is queued.
 - Denied fields are rejected with a clear error. Unknown fields are ignored and reported.
-- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs. Opportunity types and deadline statuses come from the same taxonomy (`grant`, `competition`, `course`, `workshop`, `internship`, `job`, `volunteering`; deadline status `date`, `not_announced`, `unknown`, `rolling`, `none`). `get_schema` returns Arabic labels in `taxonomy.types` and English names in `taxonomy.typesEn`; `volunteering` means unpaid community-service roles and must not be forced into job/internship/workshop (see the classification rule in `SERVER_INSTRUCTIONS`).
-- The AI is told never to guess a deadline: without a confirmed date it must set `deadlineStatus` and leave `deadline` empty. `notes` records missing or unclear source information.
+- All input goes through the same validation as the admin (`src/shared/schema/`): enums, lengths, https-only URLs, and private image-storage keys. Opportunity types and deadline statuses come from the same taxonomy (`grant`, `competition`, `course`, `workshop`, `internship`, `job`, `volunteering`; deadline status `date`, `not_announced`, `unknown`, `rolling`, `none`). `get_schema` returns Arabic labels in `taxonomy.types` and English names in `taxonomy.typesEn`; `volunteering` means unpaid community-service roles and must not be forced into job/internship/workshop (see the classification rule in `SERVER_INSTRUCTIONS`).
+- The AI is told never to guess a deadline: without a confirmed date it must set `deadlineStatus` and leave `deadline` empty. It is also told to write concise, factual, source-backed details without repeating facts or using generic filler. `notes` records only missing or unclear source information.
 - Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
 
 ## Tools (generated from `src/shared/schema/`)
-`get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube`.
+`get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube` · opportunity images: `prepare_opportunity_thumbnail`, `upload_opportunity_thumbnail`, `get_opportunity_thumbnail`.
 A new field or content type added to the schema appears in the tools automatically.
+
+### Writing clear opportunity details
+
+Opportunities have no generic `description` or `details` field. The server instructions map source material to the canonical fields:
+
+| Source information | Field |
+|---|---|
+| Concise factual overview | `summary` (one paragraph, maximum 600 characters) |
+| Requirements and eligibility | `eligibility[]` |
+| Concrete advantages | `benefits[]` |
+| Ordered application actions | `steps[]` |
+| Missing or unclear context only | `notes` |
+
+Each fact belongs in one field. The AI must not paste the announcement verbatim, repeat the summary in the lists, or use generic filler. Missing sections stay empty instead of receiving invented placeholders.
+
+### Opportunity images and gallery
+
+Images are optional. `thumbnail` is the cover image and `gallery[]` holds up to six extra detail images.
+
+1. `prepare_opportunity_thumbnail` accepts a base64 image or data URL and returns a cropped, 1200×675 WebP `image_base64` payload.
+2. `upload_opportunity_thumbnail` accepts that prepared payload (or a raw base64 image) and returns a private storage `key`.
+3. Pass the key as `thumbnail`, or as one item in `gallery[]`, in `create_opportunity` / `update_opportunity`. Pass `thumbnail: ""` or `gallery: []` to remove images. **Omit both fields when changing unrelated content**, so existing images are preserved.
+4. `get_opportunity_thumbnail` retrieves the current cover and gallery keys plus same-origin media paths.
+
+The image tools use the site's server-side Supabase credentials; the AI never receives a service key or direct storage URL. A token must be allowed to write at least one of `thumbnail` or `gallery` to see the upload tool; if both fields are denied it cannot upload. New uploads also require an immediate (`allow`) create or update permission, so approval-only tokens never store images outside the review queue. Image uploads count as writes.
 
 ## Review queue
 /admin → الذكاء الاصطناعي → قايمة المراجعة: every pending proposal shows what the AI wants (create / update / delete / settings), with the exact data. Approve applies it through the normal content layer; reject discards it. The nav badge shows how many are waiting.
@@ -55,13 +80,14 @@ The authorization code table is `hub_oauth_codes` (`supabase/migrations/20261207
 
 ## Suggested workflow for "AI adds the opportunities"
 1. Create a token with the **drafts only** preset, limit 20 writes/day, expiry in ~1 month.
-2. The AI reads the announcement/video, calls `list_opportunities` (q) to avoid duplicates, then `create_opportunity` with an Arabic summary, eligibility/benefits/steps and the official `applyUrl`.
-3. You open the Opportunities list, review the drafts, and press نشر. When you trust it, switch the preset to *publish needs approval* and later to *publish allowed*.
+2. The AI reads the announcement/video, calls `list_opportunities` (q) to avoid duplicates, then `create_opportunity` with a concise Arabic `summary`, distinct `eligibility`/`benefits`/`steps` items and the official `applyUrl`.
+3. If a suitable cover is available, the AI can prepare and upload it, then attach the returned key to `thumbnail`. Extra source images can be attached to `gallery[]`; without them the site uses the category fallback.
+4. You open the Opportunities list, review the drafts, and press نشر. When you trust it, switch the preset to *publish needs approval* and later to *publish allowed*.
 
 ## Limits and honest notes
 - Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth refresh tokens.
 - Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
-- Tested here with a JSON-RPC integration suite (36 tests including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, and the real `tools/list` schemas for opportunity types, deadline statuses and notes) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+- Tested here with a JSON-RPC integration suite (40 tests per backend, including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, thumbnail prepare/upload/attach/preserve/remove, gallery validation and shared-key cleanup, copy guidance, and the real `tools/list` schemas) and a browser run of the admin; not tested with a real AI client or a hosted connector.
 
 
 ## Production notes (Dec 2026)

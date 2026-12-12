@@ -2,6 +2,7 @@ import { NO_STORE, jsonResponse } from '@/server/api/http';
 import { env } from '@/server/config/env';
 import * as content from '@/server/content/content-service';
 import { db } from '@/server/db';
+import { thumbnailStorageMode } from '@/server/media/thumbnail-storage';
 import { collectionNames } from '@/shared/schema';
 
 const EMPTY_COUNTS = { total: 0, published: 0, fresh: 0 };
@@ -20,6 +21,7 @@ export async function adminOverview(): Promise<Response> {
     200,
     {
       storage: db.mode,
+      thumbnailStorage: thumbnailStorageMode(),
       youtubeChannelInEnv: !!env.youtubeChannelId,
       collections,
       ai: { enabled: settings.ai.enabled, tokens: tokens.length, pending },

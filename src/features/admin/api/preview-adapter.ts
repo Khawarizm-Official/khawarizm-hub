@@ -33,7 +33,7 @@ function defaultsOf(fields: readonly FieldDefinition[]): Record<string, unknown>
         ? field.defaultValue
         : field.type === 'bool'
           ? false
-          : field.type === 'lines'
+          : field.type === 'lines' || field.type === 'images'
             ? []
             : '';
   }

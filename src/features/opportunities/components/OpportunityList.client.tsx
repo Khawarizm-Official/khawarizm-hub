@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
+import { categoryColorVars } from '@/shared/config/category-colors';
 import { labelsOf, taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -89,7 +90,18 @@ export function OpportunityList({
                             checked={state[group.key] === value}
                             onChange={() => setFilters((s) => ({ ...s, [group.key]: value }))}
                           />
-                          <label className="chip" htmlFor={id}>
+                          <label
+                            className={
+                              'chip' +
+                              (group.key === 'type' && value !== ALL ? ' category-filter' : '')
+                            }
+                            style={
+                              group.key === 'type' && value !== ALL
+                                ? (categoryColorVars(value as Parameters<typeof categoryColorVars>[0]) as CSSProperties)
+                                : undefined
+                            }
+                            htmlFor={id}
+                          >
                             {text}
                           </label>
                         </span>

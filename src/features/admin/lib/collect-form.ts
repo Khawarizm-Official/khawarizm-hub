@@ -12,8 +12,18 @@ export function collectFormValues(
     if (field.readonly) continue;
     const element = form.elements.namedItem(field.key) as Control | null;
     if (!element) continue;
-    values[field.key] =
-      field.type === 'bool' ? (element as HTMLInputElement).checked : element.value;
+    if (field.type === 'bool') {
+      values[field.key] = (element as HTMLInputElement).checked;
+    } else if (field.type === 'images') {
+      try {
+        const parsed = JSON.parse(element.value);
+        values[field.key] = Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        values[field.key] = [];
+      }
+    } else {
+      values[field.key] = element.value;
+    }
   }
   return values;
 }
@@ -25,6 +35,17 @@ export function focusFirstField(form: HTMLFormElement, errors: Record<string, st
   const element = form.querySelector<HTMLElement>(
     `[name="${CSS.escape(first)}"]:not([type=hidden])`,
   );
-  if (element) element.focus();
-  else form.querySelector<HTMLElement>(`[data-f="${CSS.escape(first)}"] input`)?.focus();
+  if (element) {
+    element.focus();
+    return;
+  }
+  // Image lists are edited with custom controls: focus the first visible one.
+  const custom = form.querySelector<HTMLElement>(
+    `[data-f="${CSS.escape(first)}"] [tabindex]:not([tabindex="-1"])`,
+  );
+  if (custom) {
+    custom.focus();
+    return;
+  }
+  form.querySelector<HTMLElement>(`[data-f="${CSS.escape(first)}"] input`)?.focus();
 }

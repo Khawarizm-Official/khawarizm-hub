@@ -6,6 +6,7 @@ export type AdminItem = { id: string; [key: string]: unknown };
 
 export type AdminOverview = {
   storage: string;
+  thumbnailStorage: 'supabase' | 'local' | 'unconfigured';
   youtubeChannelInEnv: boolean;
   collections: Record<CollectionName, { total: number; published: number; fresh: number }>;
   ai?: { enabled: boolean; tokens: number; pending: number };

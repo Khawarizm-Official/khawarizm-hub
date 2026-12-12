@@ -6,6 +6,13 @@ import { latest } from '@/server/youtube';
 import { settings as settingsSchema } from '@/shared/schema';
 import { COLLECTION_TOOLS, describeSchema } from './tools-from-schema';
 import { denied, runCollectionTool, type ToolContext } from './collection-tools';
+import { canPrepareThumbnail, canUploadThumbnail } from './thumbnail-permissions';
+import {
+  getThumbnailTool,
+  prepareThumbnailTool,
+  thumbnailToolContext,
+  uploadThumbnailTool,
+} from './thumbnail-tools';
 
 type Args = Record<string, unknown>;
 
@@ -69,6 +76,24 @@ export async function executeTool(token: AiToken, name: string, args: Args, ctx:
     return runCollectionTool(token, collectionTool[0], collectionTool[1], args, ctx);
   if (name === 'get_settings') return getSettingsTool(token, args);
   if (name === 'update_settings') return updateSettingsTool(token, args, ctx);
+  if (name === 'prepare_opportunity_thumbnail') {
+    if (!canPrepareThumbnail(token.permissions.collections.opportunities)) {
+      throw denied('use', 'prepare_opportunity_thumbnail');
+    }
+    return prepareThumbnailTool(args);
+  }
+  if (name === 'get_opportunity_thumbnail') return getThumbnailTool(token, args);
+  if (name === 'upload_opportunity_thumbnail') {
+    const access = token.permissions.collections.opportunities;
+    if (!canUploadThumbnail(access)) {
+      throw denied('use', 'upload_opportunity_thumbnail');
+    }
+    checkQuota(token);
+    thumbnailToolContext(ctx);
+    const result = await uploadThumbnailTool(args);
+    await countWrite(token);
+    return result;
+  }
   if (name === 'preview_youtube') {
     if (!token.permissions.youtubePreview) throw denied('use', 'preview_youtube');
     return latest(cleanFields(settingsSchema.youtube.fields, args));

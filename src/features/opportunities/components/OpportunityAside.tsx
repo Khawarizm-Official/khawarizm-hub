@@ -1,39 +1,54 @@
-import { formatDeadline } from '@/shared/lib/dates';
 import { safeUrl } from '@/shared/lib/format';
-import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
+import { Icon } from '@/shared/ui/Icon';
 
-/** Side card with the quick facts and the official apply link. */
+/** Sticky action card: application and source links only, without repeating page facts. */
 export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) {
-  const facts: [string, string][] = [
-    ['الجهة', opportunity.org || '—'],
-    ['الدولة', taxonomy.countries[opportunity.country] || ''],
-    ['الحالة', taxonomy.statuses[opportunity.status] || ''],
-    ['آخر موعد', formatDeadline(opportunity)],
-  ];
+  const applyUrl =
+    opportunity.applyUrl && opportunity.applyUrl !== '#' ? safeUrl(opportunity.applyUrl) : '';
+  const sourceVideoUrl =
+    opportunity.sourceVideoUrl && opportunity.sourceVideoUrl !== '#'
+      ? safeUrl(opportunity.sourceVideoUrl)
+      : '';
+
   return (
-    <aside className="card sketch pad detail__aside" style={{ padding: 26 }}>
-      <h2 className="t-h4" style={{ marginTop: 0 }}>
-        ملخص سريع
-      </h2>
-      <dl style={{ margin: 0 }}>
-        {facts.map(([label, value]) => (
-          <div className="facts" key={label}>
-            <dt>{label}</dt>
-            <dd className="placeholder">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {opportunity.applyUrl && opportunity.applyUrl !== '#' ? (
+    <aside className="detail__aside" aria-label="روابط التقديم">
+      <div className="card sketch detail__apply-card">
+        <p className="t-eyebrow">التقديم</p>
+        <h2 className="t-h4">سجّل من الموقع الرسمي</h2>
+        <p className="t-small muted">الطلب النهائي بيتسجل على موقع الجهة الرسمي.</p>
+        {applyUrl ? (
+          <a
+            className="btn btn--block sketch mt-2"
+            href={applyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            قدّم الآن <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          <p className="detail__apply-missing">رابط التقديم الرسمي غير متاح حاليًا.</p>
+        )}
+        <small className="hand-note center">التقديم بيتم عند الجهة نفسها</small>
+      </div>
+
+      {sourceVideoUrl ? (
         <a
-          className="btn btn--block sketch mt-2"
-          href={safeUrl(opportunity.applyUrl)}
-          rel="noopener"
+          className="detail__source-link"
+          href={sourceVideoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
         >
-          قدّم من الرابط الرسمي ↗
+          <span className="icon-tile icon-tile--sm sketch">
+            <Icon name="yt" size={21} />
+          </span>
+          <span>
+            <strong>شاهد الفيديو</strong>
+            <small>مصدر أو شرح إضافي للفرصة</small>
+          </span>
+          <span aria-hidden="true">↗</span>
         </a>
       ) : null}
-      <p className="hand-note center mt-1">التقديم بيتم عند الجهة نفسها</p>
     </aside>
   );
 }

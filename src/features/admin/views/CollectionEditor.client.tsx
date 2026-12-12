@@ -8,8 +8,11 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type CSSProperties,
 } from 'react';
+import { categoryColorVars } from '@/shared/config/category-colors';
 import { resolveDeadlineStatus } from '@/shared/lib/dates';
+import { isThumbnailKey, thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { collections, taxonomy } from '@/shared/schema';
 import type { CollectionName } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -21,6 +24,12 @@ import { formatDateTime } from '../lib/format';
 import { relativeDays } from '../lib/native-input';
 import { useEscapeKey } from '../lib/use-escape-key';
 import { useFocusTrap } from '../lib/use-focus-trap';
+import {
+  clearPendingThumbnailValues,
+  resolvePendingThumbnailValues,
+  ThumbnailUploadError,
+  type ThumbnailUploadProgress,
+} from '../lib/thumbnail-pending';
 import { useAdmin } from '../use-admin';
 
 interface CollectionEditorProps {
@@ -45,9 +54,30 @@ function OpportunityPreview({ values }: { values: Values }) {
   const days = deadlineStatus === 'date' ? relativeDays(values.deadline) : null;
   const deadlineLabel = days ? days.label : taxonomy.deadlineStatuses[deadlineStatus];
   const summary = String(values.summary || '');
+  const thumbnail = String(values.thumbnail || '');
+  const categoryKey = Object.prototype.hasOwnProperty.call(
+    taxonomy.types,
+    String(values.type || ''),
+  )
+    ? (values.type as keyof typeof taxonomy.types)
+    : 'grant';
   return (
-    <aside className="live sketch fill-yellow" aria-label="معاينة الكارت">
+    <aside
+      className="live sketch fill-yellow"
+      aria-label="معاينة الكارت"
+      style={categoryColorVars(categoryKey) as CSSProperties}
+    >
       <small className="live__label">كده الكارت هيظهر للزوار</small>
+      <div className="live__media">
+        {isThumbnailKey(thumbnail) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={thumbnailPublicPath(thumbnail)} alt="معاينة صورة الكارت" />
+        ) : (
+          <span className="live__media-fallback">
+            <Icon name={type?.icon || 'cap'} size={30} />
+          </span>
+        )}
+      </div>
       <div className="cluster">
         {type ? <span className={'chip chip--sm bg-' + type.bg}>{type.label}</span> : null}
         {status ? <span className="chip chip--sm">{status}</span> : null}
@@ -73,6 +103,23 @@ function OpportunityPreview({ values }: { values: Values }) {
   );
 }
 
+function uploadStatusText(progress: ThumbnailUploadProgress): string {
+  const position =
+    progress.imageCount && progress.imageCount > 1 && progress.imageIndex
+      ? ` ${progress.imageIndex} من ${progress.imageCount}`
+      : '';
+  if (progress.phase === 'uploading') return `جاري رفع الصورة${position} — ${progress.percent}%`;
+  if (progress.phase === 'processing') return `جاري تجهيز الصورة${position} على الخادم`;
+  if (progress.phase === 'complete') return 'تم رفع الصور وحفظ الفرصة';
+  return 'فشل رفع الصورة';
+}
+
+function thumbnailStorageLabel(storage?: string): string {
+  if (storage === 'supabase') return 'Supabase Storage';
+  if (storage === 'local') return 'التخزين المحلي';
+  return '';
+}
+
 /** Side drawer with the schema-generated form of one item: sections, live preview, unsaved-changes guard. */
 export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: CollectionEditorProps) {
   const { api, toast, handleError, closeDrawer, confirm } = useAdmin();
@@ -84,6 +131,7 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
   const submitMode = useRef<'close' | 'new'>('close');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<ThumbnailUploadProgress | null>(null);
   const [snapshot, setSnapshot] = useState<Values>({});
   const values = useMemo<Values>(() => item || {}, [item]);
   const hasPublished = definition.fields.some((field) => field.key === 'published');
@@ -98,10 +146,8 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
   // The first snapshot is the "clean" state; anything different afterwards is an unsaved change.
   useEffect(() => {
     const first = read();
-    /* eslint-disable react-hooks/set-state-in-effect -- the form is uncontrolled: its first values only exist in the DOM after mount */
     setBaseline(JSON.stringify(first));
     setSnapshot(first);
-    /* eslint-enable react-hooks/set-state-in-effect */
     const firstInput = formRef.current?.querySelector<HTMLElement>(
       'input:not([disabled]):not([type=hidden]):not([type=radio]),select:not([disabled]),textarea:not([disabled])',
     );
@@ -135,17 +181,24 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
     if (saving) return;
     const form = event.currentTarget;
     setSaving(true);
-    const body = collectFormValues(form, definition.fields);
     try {
+      const collected = collectFormValues(form, definition.fields);
+      setUploadProgress(null);
+      const body = await resolvePendingThumbnailValues(collected, setUploadProgress);
       if (item) await api.updateItem(name, item.id, body);
       else await api.createItem(name, body);
+      clearPendingThumbnailValues(collected);
       closeDrawer();
       toast('اتحفظ');
       onSaved();
       if (submitMode.current === 'new') onSaveAndNew?.();
     } catch (error) {
       setSaving(false);
-      if (error instanceof AdminApiError && error.status === 422) {
+      if (error instanceof ThumbnailUploadError) {
+        setErrors((current) => ({ ...current, [error.field]: error.message }));
+        focusFirstField(form, { [error.field]: error.message });
+        toast(error.message, true);
+      } else if (error instanceof AdminApiError && error.status === 422) {
         const fieldErrors = error.fields || {};
         setErrors(fieldErrors);
         focusFirstField(form, fieldErrors);
@@ -214,6 +267,34 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
         </header>
 
         <div className="drawer__body">
+          {uploadProgress ? (
+            <div
+              className={
+                'thumbnail-upload-status' +
+                (uploadProgress.phase === 'error' ? ' thumbnail-upload-status--error' : '')
+              }
+              role="status"
+              aria-live="polite"
+            >
+              <div className="cluster between">
+                <strong>{uploadStatusText(uploadProgress)}</strong>
+                <span>{uploadProgress.phase === 'error' ? '—' : uploadProgress.percent + '%'}</span>
+              </div>
+              <progress
+                max={100}
+                value={uploadProgress.phase === 'error' ? 0 : uploadProgress.percent}
+              />
+              <small>
+                جلسة الرفع:{' '}
+                <code className="t-code" title={uploadProgress.sessionId}>
+                  {uploadProgress.sessionId.slice(0, 8)}
+                </code>
+                {uploadProgress.storage
+                  ? ' · ' + thumbnailStorageLabel(uploadProgress.storage)
+                  : ''}
+              </small>
+            </div>
+          ) : null}
           {name === 'opportunities' ? <OpportunityPreview values={snapshot} /> : null}
           <SchemaFields
             fields={definition.fields}
@@ -258,7 +339,17 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
               }}
               title="Ctrl + S"
             >
-              {saving ? 'بنحفظ...' : 'حفظ'}
+              {uploadProgress?.phase === 'uploading'
+                ? `جاري رفع الصورة${
+                    uploadProgress.imageCount && uploadProgress.imageCount > 1
+                      ? ` ${uploadProgress.imageIndex} من ${uploadProgress.imageCount}`
+                      : ''
+                  } ${uploadProgress.percent}%`
+                : uploadProgress?.phase === 'processing'
+                  ? 'جاري المعالجة...'
+                  : saving
+                    ? 'بنحفظ...'
+                    : 'حفظ'}
             </button>
           </div>
         </footer>

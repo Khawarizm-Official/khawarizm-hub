@@ -3,6 +3,7 @@ import type { CollectionPermissions, TokenPermissions } from '@/server/ai';
 import { collectionNames, collections, taxonomy, type FieldDefinition } from '@/shared/schema';
 import type { CollectionName } from '@/shared/types/domain';
 import { SERVER_INSTRUCTIONS, objectSchema, type McpTool } from './protocol';
+import { canPrepareThumbnail, canUploadThumbnail } from './thumbnail-permissions';
 
 /* MCP tools are GENERATED from the schema and FILTERED by the token's permissions. */
 
@@ -30,8 +31,10 @@ for (const name of collectionNames) {
 const DEFAULT_TEXT_MAX = 200;
 const DEFAULT_LINE_MAX = 240;
 const DEFAULT_LINES_MAX_ITEMS = 12;
+const DEFAULT_IMAGES_MAX_ITEMS = 6;
 const DEFAULT_NUMBER_MAX = 9999;
 const LIST_MAX_LIMIT = 50;
+const THUMBNAIL_BASE64_MAX_LENGTH = 11_500_000;
 
 /** JSON-schema property of one field. */
 function fieldProperty(field: FieldDefinition) {
@@ -70,6 +73,23 @@ function fieldProperty(field: FieldDefinition) {
       return { type: 'string', description: description + ' (YYYY-MM-DD or empty)' };
     case 'url':
       return { type: 'string', description: description + ' (https:// URL or empty)' };
+    case 'image':
+      return {
+        type: 'string',
+        maxLength: field.max || DEFAULT_TEXT_MAX,
+        description:
+          description +
+          ' Storage key from upload_opportunity_thumbnail, or empty to remove. Omit on update to keep the current image. Never invent a URL.',
+      };
+    case 'images':
+      return {
+        type: 'array',
+        items: { type: 'string', maxLength: field.max || DEFAULT_TEXT_MAX },
+        maxItems: field.maxItems || DEFAULT_IMAGES_MAX_ITEMS,
+        description:
+          description +
+          ' Ordered private storage keys from upload_opportunity_thumbnail. Use [] to remove all images; omit on update to preserve them. Never invent URLs.',
+      };
     default:
       return { type: 'string', maxLength: field.max || DEFAULT_TEXT_MAX, description };
   }
@@ -180,7 +200,12 @@ function settingsTools(permissions: TokenPermissions): McpTool[] {
   return tools;
 }
 
-const READ_ONLY_TOOLS = new Set(['get_schema', 'get_my_permissions', 'get_settings']);
+const READ_ONLY_TOOLS = new Set([
+  'get_schema',
+  'get_my_permissions',
+  'get_settings',
+  'prepare_opportunity_thumbnail',
+]);
 
 /** Adds the MCP hints: reads are read-only, deletes are destructive, updates are idempotent. */
 function withAnnotations(tool: McpTool): McpTool {
@@ -223,6 +248,53 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
       inputSchema: objectSchema({}),
     },
   ];
+  const opportunityAccess = permissions.collections.opportunities;
+  const canReadOpportunities = opportunityAccess.read !== 'none';
+  const canPrepareOpportunityThumbnail = canPrepareThumbnail(opportunityAccess);
+  const canUploadOpportunityThumbnail = canUploadThumbnail(opportunityAccess);
+  if (canPrepareOpportunityThumbnail) {
+    tools.push({
+      name: 'prepare_opportunity_thumbnail',
+      description:
+        'Prepare an opportunity image before attaching it. Accepts a base64 image or data URL, crops it to 16:9, resizes it to 1200x675 and compresses it to WebP. Pass the returned image_base64 to upload_opportunity_thumbnail.',
+      inputSchema: objectSchema(
+        {
+          image_base64: {
+            type: 'string',
+            maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+            description: 'Raw image bytes encoded as base64, or a data:image/... URL.',
+          },
+        },
+        ['image_base64'],
+      ),
+    });
+  }
+  if (canReadOpportunities) {
+    tools.push({
+      name: 'get_opportunity_thumbnail',
+      description:
+        'Get the thumbnail and gallery storage keys of one opportunity plus their public media paths. All images are optional.',
+      inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
+    });
+  }
+  if (canUploadOpportunityThumbnail) {
+    tools.push({
+      name: 'upload_opportunity_thumbnail',
+      description:
+        'Upload a prepared or raw opportunity image to secure storage. Returns a storage key for thumbnail or gallery[]. Use empty values to remove images; omit those fields when updating unrelated fields to preserve them.',
+      inputSchema: objectSchema(
+        {
+          image_base64: {
+            type: 'string',
+            maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+            description:
+              'The image_base64 returned by prepare_opportunity_thumbnail, or a raw base64 image.',
+          },
+        },
+        ['image_base64'],
+      ),
+    });
+  }
   for (const name of collectionNames) {
     tools.push(...collectionTools(name, permissions.collections[name]));
   }
@@ -265,6 +337,7 @@ export function describeSchema(permissions: TokenPermissions) {
           readonly: !!field.readonly,
           options: field.options || undefined,
           max: field.max,
+          maxItems: field.maxItems,
           hint: field.hint,
         })),
     };
