@@ -56,9 +56,10 @@ export async function decide(id: string, approve: boolean): Promise<Proposal> {
   if (
     (proposal.status === 'rejected' || proposal.status === 'failed') &&
     proposal.collection === 'opportunities' &&
-    proposal.payload?.thumbnail
+    proposal.payload
   ) {
-    await content.removeUnreferencedThumbnail(proposal.payload.thumbnail);
+    const gallery = Array.isArray(proposal.payload.gallery) ? proposal.payload.gallery : [];
+    await content.removeUnreferencedThumbnails([proposal.payload.thumbnail, ...gallery]);
   }
   await db.proposals.put(proposal);
   return proposal;

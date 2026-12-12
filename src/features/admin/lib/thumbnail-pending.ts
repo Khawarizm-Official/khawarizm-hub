@@ -15,6 +15,9 @@ export interface ThumbnailUploadProgress {
   sessionId: string;
   phase: ThumbnailUploadPhase;
   storage?: string;
+  /** Position in a multi-image save, when more than one image is pending. */
+  imageIndex?: number;
+  imageCount?: number;
 }
 
 export type ThumbnailUploadProgressHandler = (progress: ThumbnailUploadProgress) => void;
@@ -117,39 +120,102 @@ async function upload(
   });
 }
 
-/** Uploads every locally prepared thumbnail and replaces its temporary form value with the key. */
+function countPendingImages(raw: unknown): number {
+  if (typeof raw === 'string') return raw.startsWith('pending:') ? 1 : 0;
+  if (Array.isArray(raw)) return raw.reduce((total, entry) => total + countPendingImages(entry), 0);
+  return 0;
+}
+
+/** Checks every local image before the first upload, so one missing crop cannot leave a partial upload. */
+function assertResolvableImageValue(field: string, raw: unknown): void {
+  if (typeof raw === 'string') {
+    if (raw.startsWith('unprepared:')) {
+      const imageField = raw.slice('unprepared:'.length).split(':')[0] || field;
+      throw new ThumbnailUploadError(imageField, 'اضغط «قص وتحسين» على الصورة الجديدة قبل الحفظ.');
+    }
+    if (raw.startsWith('pending:') && !pending.has(raw.slice('pending:'.length))) {
+      throw new ThumbnailUploadError(field, 'الصورة المختارة اتفقدت. اخترها تاني.');
+    }
+    return;
+  }
+  if (Array.isArray(raw)) raw.forEach((entry) => assertResolvableImageValue(field, entry));
+}
+
+interface ResolveContext {
+  imageCount: number;
+  completed: number;
+  onProgress?: ThumbnailUploadProgressHandler;
+}
+
+async function resolveImageValue(
+  field: string,
+  raw: unknown,
+  context: ResolveContext,
+): Promise<unknown> {
+  if (typeof raw === 'string') {
+    if (!raw.startsWith('pending:')) return raw;
+    const token = raw.slice('pending:'.length);
+    const item = pending.get(token);
+    if (!item) throw new ThumbnailUploadError(field, 'الصورة المختارة اتفقدت. اخترها تاني.');
+
+    const imageIndex = context.completed + 1;
+    const key = await upload(field, item, token, (progress) => {
+      const overallPercent = Math.min(
+        100,
+        Math.round(((imageIndex - 1 + progress.percent / 100) / context.imageCount) * 100),
+      );
+      const isLast = imageIndex === context.imageCount;
+      context.onProgress?.({
+        ...progress,
+        percent: overallPercent,
+        phase: progress.phase === 'complete' && !isLast ? 'processing' : progress.phase,
+        imageIndex,
+        imageCount: context.imageCount,
+      });
+    });
+    item.uploadedKey = key;
+    context.completed += 1;
+    return key;
+  }
+  if (Array.isArray(raw)) {
+    const resolved: unknown[] = [];
+    for (const entry of raw) resolved.push(await resolveImageValue(field, entry, context));
+    return resolved;
+  }
+  return raw;
+}
+
+/** Uploads locally prepared images one by one and replaces their temporary values with storage keys. */
 export async function resolvePendingThumbnailValues(
   values: Record<string, unknown>,
   onProgress?: ThumbnailUploadProgressHandler,
 ): Promise<Record<string, unknown>> {
-  const resolved = { ...values };
-  for (const [field, raw] of Object.entries(resolved)) {
-    if (typeof raw !== 'string') continue;
-    if (raw.startsWith('unprepared:')) {
-      const thumbnailField = raw.slice('unprepared:'.length).split(':')[0] || field;
-      throw new ThumbnailUploadError(
-        thumbnailField,
-        'اضغط «قص وتحسين» على الصورة الجديدة قبل الحفظ.',
-      );
-    }
-    if (!raw.startsWith('pending:')) continue;
-    const token = raw.slice('pending:'.length);
-    const item = pending.get(token);
-    if (!item) {
-      throw new ThumbnailUploadError(field, 'الصورة المختارة اتفقدت. اخترها تاني.');
-    }
-    const key = await upload(field, item, token, onProgress);
-    item.uploadedKey = key;
-    resolved[field] = key;
+  Object.entries(values).forEach(([field, raw]) => assertResolvableImageValue(field, raw));
+
+  const context: ResolveContext = {
+    imageCount: Object.values(values).reduce<number>(
+      (total, raw) => total + countPendingImages(raw),
+      0,
+    ),
+    completed: 0,
+    onProgress,
+  };
+  const resolved: Record<string, unknown> = {};
+  for (const [field, raw] of Object.entries(values)) {
+    resolved[field] = await resolveImageValue(field, raw, context);
   }
   return resolved;
 }
 
+function clearPendingValue(raw: unknown): void {
+  if (typeof raw === 'string' && raw.startsWith('pending:')) {
+    pending.delete(raw.slice('pending:'.length));
+    return;
+  }
+  if (Array.isArray(raw)) raw.forEach(clearPendingValue);
+}
+
 /** Removes temporary browser state after the opportunity itself was saved successfully. */
 export function clearPendingThumbnailValues(values: Record<string, unknown>): void {
-  for (const raw of Object.values(values)) {
-    if (typeof raw === 'string' && raw.startsWith('pending:')) {
-      pending.delete(raw.slice('pending:'.length));
-    }
-  }
+  Object.values(values).forEach(clearPendingValue);
 }

@@ -7,10 +7,13 @@ export const SERVER_INSTRUCTIONS = [
   'Call get_schema first. Before creating an opportunity, search with list_opportunities (q) to avoid duplicates.',
   'Pick the category that matches the announcement: grant, competition, course, workshop, internship, job or volunteering. Volunteering (volunteering / تطوع) means unpaid community-service roles: volunteering for a charity, an NGO, a community initiative or an event. A paid role is job (or internship when it is a training position), a training programme is internship or workshop, and a course is course. Never force a volunteering announcement into job, internship, workshop or training just because the vocabulary overlaps; if the source is genuinely ambiguous, ask instead of guessing.',
   'Never invent facts: leave a field empty when the source does not state it. Always fill the official apply link (applyUrl) from the original announcement.',
+  'There is no opportunity description/details field. Map the source overview to summary, requirements to eligibility[], concrete advantages to benefits[], ordered actions to steps[], and only missing or unclear context to notes.',
+  'Keep opportunity copy concise and source-backed: summary is one factual paragraph (maximum 600 characters), lists contain short independent items, and notes are short. Put each fact in one field only; do not repeat it, paste the announcement verbatim, or use generic filler such as "an excellent opportunity".',
+  'Leave absent sections empty instead of inventing placeholders. Use empty arrays for eligibility, benefits and steps when the source gives no such information.',
   'Deadlines: set deadlineStatus to date only with a confirmed YYYY-MM-DD deadline. Otherwise leave deadline empty and use not_announced (the source says no deadline is published), unknown (could not be verified), rolling (applications accepted continuously) or none (no fixed deadline). Never guess a date and never treat a missing deadline as expired.',
-  'Use notes for important information that is missing or unclear in the source (for example when the official page does not publish a deadline).',
-  'Thumbnails are optional. For an image, call prepare_opportunity_thumbnail, then upload_opportunity_thumbnail, and pass the returned key in the thumbnail field. Use an empty string to remove it; omit thumbnail when updating unrelated fields so the existing image is preserved.',
-  'Write Arabic copy (clear, friendly). Publishing may be restricted: unpublished items are drafts that the owner reviews, and some changes wait in an approval queue.',
+  'Use notes only for important information that is missing or unclear in the source (for example when the official page does not publish a deadline).',
+  'Images are optional. For each image, call prepare_opportunity_thumbnail, then upload_opportunity_thumbnail, and pass the returned key in thumbnail or gallery[]. Use an empty string or [] to remove images; omit those fields when updating unrelated fields so existing images are preserved.',
+  'Write Arabic copy (clear, friendly, and free of marketing filler). Publishing may be restricted: unpublished items are drafts that the owner reviews, and some changes wait in an approval queue.',
 ];
 
 export type RpcId = string | number | null | undefined;

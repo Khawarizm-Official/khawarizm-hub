@@ -5,7 +5,7 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 
 | Area | What you can change | Where it shows | Status |
 |---|---|---|---|
-| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة/تدريب/وظيفة/تطوع), status, country, funding, org, deadline + deadline status, summary, notes, eligibility[], benefits[], steps[], optional thumbnail (upload / clipboard paste / crop / replace / remove), official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters + category links), `/opportunities/type/<category>` (one page per category), details page, related list | **Live** |
+| **Opportunities** | add / edit / duplicate / hide / delete. Title, type (منحة/مسابقة/كورس مجاني/ورشة/تدريب/وظيفة/تطوع), status, country, funding, org, deadline + deadline status, concise summary, notes, eligibility[], benefits[], steps[], optional cover thumbnail and up to 6 gallery images (upload / clipboard paste / crop / replace / remove), official apply link, source YouTube video link, featured, published/draft | home (latest 3, featured first), `/opportunities` (search + filters + category links), `/opportunities/type/<category>` (one page per category), details page, related list | **Live** |
 | **Deadline status** | separate from the date: موعد محدد / غير معلن / غير معروف / تقديم مستمر / بدون موعد. Missing or unknown deadlines are never shown as expired | cards, details, admin | **Live** |
 | Opportunity auto-status | an "open" opportunity whose **confirmed** deadline passed is shown as "انتهت" automatically | all lists | **Live** |
 | **Courses** | title, status (قريبًا/متاح), level, duration, description, link, order, published | `/courses` | **Live** |
@@ -20,13 +20,19 @@ Status: **Live** = editable in /admin today. **Phase 2** = defined, not built ye
 | About / official-site cards text | text + links | `/about` | Phase 2 |
 | Taxonomy (types, statuses, countries, funding) | add/rename categories | filters, chips | Phase 2 (today: edit `src/shared/schema/`) |
 | Per-opportunity SEO (title/description/OG image) | text + image | meta tags | Phase 2 (with the Next.js step) |
-| Opportunity images | optional 16:9 thumbnail per opportunity (file, clipboard paste, crop, compression, replace/remove) | cards, detail hero | **Live** (Supabase Storage) |
+| Opportunity images | optional 16:9 cover thumbnail plus up to 6 private gallery images (file, clipboard paste, crop, compression, replace/remove) | cards, detail hero, detail gallery | **Live** (Supabase Storage) |
 | Courses -> lessons, exams, progress | full LMS | course player | Later |
 | User accounts (save opportunities) | login, favorites | whole site | Much later (not now) |
 | Multi-admin / roles / audit log | accounts, history | admin | Later (today: one admin from env) |
 | **AI/MCP access** | tokens with per-content-type permissions, approval queue, audit log, kill switch (`docs/MCP.md`) | /admin → الذكاء الاصطناعي | **Live** |
 
 Rules for any new editable thing: add it to `src/shared/schema/` (field, label, type, limits), add the public rendering (component), and extend `scripts/test-api.ts`.
+
+## Opportunity details and images
+
+Opportunity content uses the canonical fields `summary`, `eligibility[]`, `benefits[]`, `steps[]` and `notes`; there is no generic `description` or `details` field. `summary` is the short factual overview (maximum 600 characters). Eligibility, benefits and steps hold distinct, source-backed items. `notes` is reserved for information that is missing or unclear and must not repeat the other fields.
+
+`thumbnail` is the optional cover image. `gallery[]` is an optional ordered list of up to six extra images. Both store private Supabase Storage keys, never public URLs. The cover is shown beside the title on the detail page; extra images appear in a dedicated gallery. Because records are stored as JSONB, adding `gallery[]` does not require a database-column migration. Removing an image deletes its storage object only when no other opportunity still references that key in either image field.
 
 ## Volunteering (تطوع)
 

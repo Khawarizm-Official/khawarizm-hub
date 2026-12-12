@@ -20,6 +20,7 @@ import {
   thumbnailPublicPath,
 } from '@/shared/lib/thumbnails';
 import { Icon } from '@/shared/ui/Icon';
+import { setInputValue } from '../lib/native-input';
 import { discardPendingThumbnail, registerPendingThumbnail } from '../lib/thumbnail-pending';
 
 interface ThumbnailEditorProps {
@@ -27,6 +28,10 @@ interface ThumbnailEditorProps {
   value: unknown;
   error?: string;
   hidden?: boolean;
+  /** Used by the gallery editor to receive a cropped/pending/storage value. */
+  onValueChange?: (value: string) => void;
+  /** Gallery slots render their own item heading and omit the schema field label/input. */
+  variant?: 'single' | 'gallery';
 }
 
 interface SourceImage {
@@ -78,7 +83,14 @@ function canvasBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | 
 }
 
 /** Optional opportunity image: file picker, clipboard paste, drag/drop, crop and compression. */
-export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditorProps) {
+export function ThumbnailEditor({
+  field,
+  value,
+  error,
+  hidden,
+  onValueChange,
+  variant = 'single',
+}: ThumbnailEditorProps) {
   const initialKey = typeof value === 'string' && isThumbnailKey(value) ? value : '';
   const [storedValue, setStoredValue] = useState(initialKey);
   const [savedKey, setSavedKey] = useState(initialKey);
@@ -92,6 +104,8 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
   const fileRef = useRef<HTMLInputElement>(null);
   const hiddenRef = useRef<HTMLInputElement>(null);
   const sentValue = useRef(storedValue);
+  const reportedValue = useRef(storedValue);
+  const onValueChangeRef = useRef(onValueChange);
   const dragRef = useRef<{
     pointerX: number;
     pointerY: number;
@@ -103,9 +117,17 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
     const element = hiddenRef.current;
     if (!element || sentValue.current === storedValue) return;
     sentValue.current = storedValue;
-    element.value = storedValue;
-    element.dispatchEvent(new Event('input', { bubbles: true }));
-    element.dispatchEvent(new Event('change', { bubbles: true }));
+    setInputValue(element, storedValue);
+  }, [storedValue]);
+
+  useEffect(() => {
+    onValueChangeRef.current = onValueChange;
+  }, [onValueChange]);
+
+  useEffect(() => {
+    if (reportedValue.current === storedValue) return;
+    reportedValue.current = storedValue;
+    onValueChangeRef.current?.(storedValue);
   }, [storedValue]);
 
   useEffect(() => {
@@ -299,18 +321,30 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
   }
 
   const id = 'f-' + field.key;
+  const isGallery = variant === 'gallery';
   return (
-    <div className="field field--full thumbnail-editor" data-f={field.key} hidden={hidden}>
-      <span className="label" id={id + '-label'}>
-        {field.label}
-      </span>
-      <input ref={hiddenRef} type="hidden" name={field.key} value={storedValue} readOnly />
+    <div
+      className={
+        'field field--full thumbnail-editor' + (isGallery ? ' thumbnail-editor--gallery' : '')
+      }
+      data-f={field.key}
+      hidden={hidden}
+    >
+      {isGallery ? null : (
+        <span className="label" id={id + '-label'}>
+          {field.label}
+        </span>
+      )}
+      {isGallery ? null : (
+        <input ref={hiddenRef} type="hidden" name={field.key} value={storedValue} readOnly />
+      )}
       <input
         ref={fileRef}
         className="visually-hidden"
         type="file"
         accept={THUMBNAIL_ACCEPT}
         tabIndex={-1}
+        aria-label={isGallery ? 'اختر صورة إضافية' : 'اختر صورة'}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void loadFile(file);
@@ -322,7 +356,7 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
         className="thumbnail-editor__drop"
         role="button"
         tabIndex={0}
-        aria-label="اختر صورة opportunity أو الصق صورة"
+        aria-label={isGallery ? 'اختر صورة إضافية أو الصق صورة' : 'اختر صورة أو الصق صورة'}
         onClick={() => fileRef.current?.click()}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
@@ -332,7 +366,7 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
         {preparedUrl ? (
           // The blob preview is local and intentionally bypasses Next's image optimizer.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preparedUrl} alt="معاينة صورة Opportunity" />
+          <img src={preparedUrl} alt="معاينة صورة الفرصة" />
         ) : source ? (
           <canvas
             ref={canvasRef}
@@ -346,13 +380,13 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
           />
         ) : savedKey ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumbnailPublicPath(savedKey)} alt="صورة Opportunity الحالية" />
+          <img src={thumbnailPublicPath(savedKey)} alt="صورة الفرصة الحالية" />
         ) : (
           <div className="thumbnail-editor__empty">
             <span className="icon-tile icon-tile--sm sketch">
               <Icon name="plus" size={22} />
             </span>
-            <strong>ضيف صورة للكارت</strong>
+            <strong>ضيف صورة</strong>
             <span>اضغط للاختيار أو الصق صورة بـ Ctrl + V</span>
           </div>
         )}
@@ -411,7 +445,7 @@ export function ThumbnailEditor({ field, value, error, hidden }: ThumbnailEditor
       )}
 
       <small className={message ? 'hint hint--warn' : 'hint'}>
-        {message || field.hint || 'JPG أو PNG أو WebP، أقصى حجم 8 ميجابايت.'}
+        {message || (isGallery ? null : field.hint) || 'JPG أو PNG أو WebP، أقصى حجم 8 ميجابايت.'}
       </small>
       {error ? (
         <small className="err" data-err role="alert">

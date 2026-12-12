@@ -892,6 +892,46 @@ fieldset.field > legend,
   background: color-mix(in srgb, var(--c-pink) 60%, var(--white));
 }
 
+/* opportunity gallery editor */
+.gallery-editor__items {
+  display: grid;
+  gap: 16px;
+}
+.gallery-editor__item {
+  padding: 14px;
+  border: 2px solid var(--line-soft);
+  border-radius: 16px 11px 17px 10px;
+  background: color-mix(in srgb, var(--c-blue) 5%, var(--white));
+}
+.gallery-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.gallery-editor__head strong {
+  font: 700 15px/22px var(--font-ui);
+}
+.gallery-editor__item .thumbnail-editor {
+  margin-bottom: 0;
+}
+.gallery-editor__empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border: 2px dashed var(--line-soft);
+  border-radius: 14px 10px 15px 9px;
+  color: var(--ink-soft);
+}
+.gallery-editor__add {
+  margin-top: 12px;
+}
+.gallery-editor > .cluster {
+  margin-top: 10px;
+}
+
 /* opportunity thumbnail editor */
 .thumbnail-editor__drop {
   position: relative;

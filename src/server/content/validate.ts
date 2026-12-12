@@ -10,6 +10,7 @@ const MAX_URL_LENGTH = 600;
 const DEFAULT_TEXT_MAX = 200;
 const DEFAULT_NUMBER_MAX = 9999;
 const DEFAULT_LINES_MAX_ITEMS = 12;
+const DEFAULT_IMAGES_MAX_ITEMS = 6;
 const DEFAULT_LINE_MAX = 240;
 
 /** A problem with one field's value; the message is shown next to that field. */
@@ -60,6 +61,25 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
       if (!isThumbnailKey(key)) throw new FieldError('مفتاح صورة غير صالح');
       return key;
     }
+    case 'images': {
+      if (!Array.isArray(value)) throw new FieldError('قائمة الصور غير صالحة');
+      const keys = value.map((entry) => String(entry).trim()).filter(Boolean);
+      if (keys.some((key) => key.startsWith('pending:'))) {
+        throw new FieldError('في صور لسه متحفظتش. دوس حفظ بعد القص.');
+      }
+      if (keys.some((key) => key.startsWith('unprepared:'))) {
+        throw new FieldError('في صور لسه متحضّرة. دوس «قص وتحسين» قبل الحفظ.');
+      }
+      if (keys.some((key) => !isThumbnailKey(key))) {
+        throw new FieldError('في مفتاح صورة غير صالح');
+      }
+      const unique = [...new Set(keys)];
+      const maxItems = field.maxItems || DEFAULT_IMAGES_MAX_ITEMS;
+      if (unique.length > maxItems) {
+        throw new FieldError(`عدد الصور أكبر من الحد المسموح (${maxItems})`);
+      }
+      return unique;
+    }
     case 'date': {
       const date = asText(value);
       if (date && !DATE_PATTERN.test(date)) throw new FieldError('تاريخ غير صالح');
@@ -77,7 +97,7 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
 function emptyValueOf(field: FieldDefinition): unknown {
   if (field.defaultValue !== undefined) return field.defaultValue;
   if (field.type === 'bool') return false;
-  return field.type === 'lines' ? [] : '';
+  return field.type === 'lines' || field.type === 'images' ? [] : '';
 }
 
 const isEmpty = (value: unknown) =>

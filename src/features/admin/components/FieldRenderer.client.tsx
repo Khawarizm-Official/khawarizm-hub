@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } 
 import type { FieldDefinition } from '@/shared/schema';
 import { Icon } from '@/shared/ui/Icon';
 import { isoDateFromToday, setInputValue } from '../lib/native-input';
+import { GalleryEditor } from './GalleryEditor.client';
 import { ThumbnailEditor } from './ThumbnailEditor.client';
 
 interface FieldRendererProps {
@@ -217,6 +218,10 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
 
   if (field.type === 'image') {
     return <ThumbnailEditor field={field} value={value} error={error} hidden={hidden} />;
+  }
+
+  if (field.type === 'images') {
+    return <GalleryEditor field={field} value={value} error={error} hidden={hidden} />;
   }
 
   if (field.type === 'bool') {

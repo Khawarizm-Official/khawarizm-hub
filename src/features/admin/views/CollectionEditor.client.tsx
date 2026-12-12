@@ -104,9 +104,13 @@ function OpportunityPreview({ values }: { values: Values }) {
 }
 
 function uploadStatusText(progress: ThumbnailUploadProgress): string {
-  if (progress.phase === 'uploading') return `جاري رفع الصورة ${progress.percent}%`;
-  if (progress.phase === 'processing') return 'جاري تجهيز الصورة على الخادم';
-  if (progress.phase === 'complete') return 'تم رفع الصورة';
+  const position =
+    progress.imageCount && progress.imageCount > 1 && progress.imageIndex
+      ? ` ${progress.imageIndex} من ${progress.imageCount}`
+      : '';
+  if (progress.phase === 'uploading') return `جاري رفع الصورة${position} — ${progress.percent}%`;
+  if (progress.phase === 'processing') return `جاري تجهيز الصورة${position} على الخادم`;
+  if (progress.phase === 'complete') return 'تم رفع الصور وحفظ الفرصة';
   return 'فشل رفع الصورة';
 }
 
@@ -336,7 +340,11 @@ export function CollectionEditor({ name, item, onSaved, onSaveAndNew }: Collecti
               title="Ctrl + S"
             >
               {uploadProgress?.phase === 'uploading'
-                ? `جاري رفع الصورة ${uploadProgress.percent}%`
+                ? `جاري رفع الصورة${
+                    uploadProgress.imageCount && uploadProgress.imageCount > 1
+                      ? ` ${uploadProgress.imageIndex} من ${uploadProgress.imageCount}`
+                      : ''
+                  } ${uploadProgress.percent}%`
                 : uploadProgress?.phase === 'processing'
                   ? 'جاري المعالجة...'
                   : saving

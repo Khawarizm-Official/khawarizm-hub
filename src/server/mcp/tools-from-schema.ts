@@ -31,6 +31,7 @@ for (const name of collectionNames) {
 const DEFAULT_TEXT_MAX = 200;
 const DEFAULT_LINE_MAX = 240;
 const DEFAULT_LINES_MAX_ITEMS = 12;
+const DEFAULT_IMAGES_MAX_ITEMS = 6;
 const DEFAULT_NUMBER_MAX = 9999;
 const LIST_MAX_LIMIT = 50;
 const THUMBNAIL_BASE64_MAX_LENGTH = 11_500_000;
@@ -79,6 +80,15 @@ function fieldProperty(field: FieldDefinition) {
         description:
           description +
           ' Storage key from upload_opportunity_thumbnail, or empty to remove. Omit on update to keep the current image. Never invent a URL.',
+      };
+    case 'images':
+      return {
+        type: 'array',
+        items: { type: 'string', maxLength: field.max || DEFAULT_TEXT_MAX },
+        maxItems: field.maxItems || DEFAULT_IMAGES_MAX_ITEMS,
+        description:
+          description +
+          ' Ordered private storage keys from upload_opportunity_thumbnail. Use [] to remove all images; omit on update to preserve them. Never invent URLs.',
       };
     default:
       return { type: 'string', maxLength: field.max || DEFAULT_TEXT_MAX, description };
@@ -263,7 +273,7 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
     tools.push({
       name: 'get_opportunity_thumbnail',
       description:
-        'Get the thumbnail key and public media path of one opportunity. The stored image is optional.',
+        'Get the thumbnail and gallery storage keys of one opportunity plus their public media paths. All images are optional.',
       inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
     });
   }
@@ -271,7 +281,7 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
     tools.push({
       name: 'upload_opportunity_thumbnail',
       description:
-        'Upload a prepared or raw opportunity image to secure storage. Returns a storage key for the thumbnail field. Use an empty thumbnail value to remove an image; omit thumbnail when updating unrelated fields to preserve it.',
+        'Upload a prepared or raw opportunity image to secure storage. Returns a storage key for thumbnail or gallery[]. Use empty values to remove images; omit those fields when updating unrelated fields to preserve them.',
       inputSchema: objectSchema(
         {
           image_base64: {
@@ -327,6 +337,7 @@ export function describeSchema(permissions: TokenPermissions) {
           readonly: !!field.readonly,
           options: field.options || undefined,
           max: field.max,
+          maxItems: field.maxItems,
           hint: field.hint,
         })),
     };

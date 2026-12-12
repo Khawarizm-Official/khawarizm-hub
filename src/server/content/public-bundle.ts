@@ -1,6 +1,7 @@
 import type { RawPublicBundle, StoredItem } from '@/server/db/types';
 import { effectiveStatus } from '@/shared/lib/dates';
 import { byDate, byOrder, rank } from '@/shared/lib/sort';
+import { isThumbnailKey } from '@/shared/lib/thumbnails';
 import type {
   Activity,
   Course,
@@ -40,7 +41,13 @@ function buildCore(raw: RawPublicBundle | null | undefined, options: BundleOptio
     announcement: announcement.enabled && announcement.text ? announcement : null,
     youtube: settings.youtube as YoutubeSettings,
     opportunities: publishedItems<Opportunity>(raw?.opportunities)
-      .map((opportunity) => effectiveStatus(opportunity, options.today))
+      .map((opportunity) => {
+        const current = effectiveStatus(opportunity, options.today);
+        const gallery = Array.isArray(opportunity.gallery)
+          ? opportunity.gallery.filter((key) => isThumbnailKey(String(key)))
+          : [];
+        return { ...current, gallery: [...new Set(gallery)].slice(0, 6) };
+      })
       .sort(compare),
     courses: publishedItems<Course>(raw?.courses).sort(byOrder),
     groups: publishedItems<Group>(raw?.groups).sort(byOrder),

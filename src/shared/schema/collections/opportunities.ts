@@ -4,6 +4,7 @@ import {
   dateField,
   defineCollection,
   imageField,
+  imagesField,
   linesField,
   publishedField,
   selectField,
@@ -50,12 +51,18 @@ export const opportunities = defineCollection<Opportunity>({
     }),
     textareaField('summary', 'نبذة', {
       group: 'basic',
-      max: 1500,
-      placeholder: 'فقرة قصيرة تشرح الفرصة لأي حد يقرأها لأول مرة',
+      max: 600,
+      placeholder: 'فقرة واحدة قصيرة توضح الفرصة وقيمتها',
+      hint: 'اكتب أهم معلومة في سطرين أو ثلاثة. لو النبذة طويلة، وزّع التفاصيل على الشروط والمميزات وخطوات التقديم بدل التكرار.',
     }),
-    imageField('thumbnail', 'صورة الكارت (اختياري)', {
+    imageField('thumbnail', 'صورة الغلاف (اختياري)', {
       group: 'basic',
       hint: 'مش إجبارية. انسخ صورة بـ Ctrl+V أو ارفع ملف، قصّها، وهتتحفظ لما تدوس حفظ. من غير صورة بنعرض غلاف حسب النوع.',
+    }),
+    imagesField('gallery', 'صور إضافية (اختياري)', {
+      group: 'basic',
+      maxItems: 6,
+      hint: 'حتى 6 صور إضافية للتفاصيل. كل صورة بتتخزن في نفس المكان الخاص بصورة الغلاف، وبتترفع لما تدوس حفظ.',
     }),
     selectField('status', 'الحالة', {
       group: 'status',
@@ -88,14 +95,23 @@ export const opportunities = defineCollection<Opportunity>({
       options: taxonomy.funding,
       default: 'free',
     }),
-    linesField('eligibility', 'الشروط', { group: 'details', hint: 'كل سطر شرط.' }),
-    linesField('benefits', 'المميزات', { group: 'details', hint: 'كل سطر ميزة.' }),
-    linesField('steps', 'طريقة التقديم', { group: 'details', hint: 'كل سطر خطوة.' }),
+    linesField('eligibility', 'الشروط', {
+      group: 'details',
+      hint: 'اكتب شروط التقديم كبنود مستقلة ومباشرة. متكرّرش معلومة موجودة في النبذة.',
+    }),
+    linesField('benefits', 'المميزات', {
+      group: 'details',
+      hint: 'اكتب فقط المزايا المهمة اللي بتتأكد من المصدر الرسمي.',
+    }),
+    linesField('steps', 'طريقة التقديم', {
+      group: 'details',
+      hint: 'رتّب الخطوات بالترتيب، وخلّي كل خطوة مستقلة وواضحة.',
+    }),
     textareaField('notes', 'ملاحظات مهمة (اختياري)', {
       group: 'details',
-      max: 1500,
+      max: 600,
       placeholder: 'مثال: المصدر الرسمي مش موضح آخر موعد للتقديم.',
-      hint: 'بتظهر للزوار لو فيها معلومة ناقصة أو غير واضحة. متستخدمهاش لتفاصيل مكررة.',
+      hint: 'اكتب هنا المعلومة الناقصة أو غير الواضحة فقط. متستخدمهاش لتكرار النبذة أو الشروط.',
     }),
     urlField('applyUrl', 'رابط التقديم الرسمي', { group: 'links' }),
     urlField('sourceVideoUrl', 'رابط فيديو الفرصة على يوتيوب', { group: 'links' }),

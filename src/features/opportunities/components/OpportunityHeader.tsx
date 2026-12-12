@@ -1,16 +1,22 @@
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { categoryColorVars } from '@/shared/config/category-colors';
-import { deadlineText } from '@/shared/lib/dates';
-import { isThumbnailKey, thumbnailPublicPath } from '@/shared/lib/thumbnails';
+import { formatDeadline } from '@/shared/lib/dates';
+import { isPlaceholder } from '@/shared/lib/format';
+import { thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { opportunityDetailImages, opportunityHeroImage } from '../lib/opportunity-images';
 
-/** The premium opportunity header: optional image, category badge and the key facts. */
+/** The detail-page hero: cover media beside the title and the one canonical facts block. */
 export function OpportunityHeader({ opportunity }: { opportunity: Opportunity }) {
   const type = taxonomy.types[opportunity.type] || taxonomy.types.grant;
-  const hasImage = isThumbnailKey(opportunity.thumbnail);
+  const heroImage = opportunityHeroImage(opportunity);
+  const extraImages = opportunityDetailImages(opportunity);
+  const status = taxonomy.statuses[opportunity.status] || '';
+  const statusClass =
+    opportunity.status === 'ended' ? ' bg-pink' : opportunity.status === 'soon' ? ' bg-yellow' : '';
 
   return (
     <header
@@ -18,12 +24,12 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
       style={categoryColorVars(opportunity.type) as CSSProperties}
     >
       <div className="opp-hero__media">
-        {hasImage ? (
+        {heroImage ? (
           <Image
-            src={thumbnailPublicPath(opportunity.thumbnail)}
+            src={thumbnailPublicPath(heroImage)}
             alt={`صورة فرصة ${opportunity.title}`}
             fill
-            sizes="(max-width: 1200px) 100vw, 1160px"
+            sizes="(max-width: 900px) 100vw, 42vw"
             priority
           />
         ) : (
@@ -37,23 +43,40 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
           <Icon name={type.icon} size={16} stroke={2.2} />
           {type.label}
         </span>
+        {extraImages.length ? (
+          <span className="opp-hero__count">
+            <Icon name="eye" size={15} /> {extraImages.length}{' '}
+            {extraImages.length === 1 ? 'صورة إضافية' : 'صور إضافية'}
+          </span>
+        ) : null}
       </div>
+
       <div className="opp-hero__body">
-        <div className="cluster opp-hero__chips">
-          <span className="chip">{taxonomy.funding[opportunity.funding] || ''}</span>
-          <span className="chip">{taxonomy.statuses[opportunity.status] || ''}</span>
+        <div className="cluster opp-hero__topline">
+          {status ? <span className={'chip chip--sm' + statusClass}>{status}</span> : null}
         </div>
         <h1 className="t-h3 opp-hero__title">{opportunity.title}</h1>
-        <div className="opp-hero__facts">
-          <span>
-            <Icon name="users" size={18} />
-            {opportunity.org || 'الجهة غير محددة'}
-          </span>
-          <span>
-            <Icon name="clock" size={18} />
-            {deadlineText(opportunity)}
-          </span>
-        </div>
+        {opportunity.org ? (
+          <p className={'opp-hero__org' + (isPlaceholder(opportunity.org) ? ' placeholder' : '')}>
+            <Icon name="users" size={19} />
+            <span>{opportunity.org}</span>
+          </p>
+        ) : null}
+
+        <dl className="opp-hero__meta">
+          <div>
+            <dt>آخر موعد</dt>
+            <dd>{formatDeadline(opportunity)}</dd>
+          </div>
+          <div>
+            <dt>الدولة</dt>
+            <dd>{taxonomy.countries[opportunity.country] || 'غير محددة'}</dd>
+          </div>
+          <div>
+            <dt>التمويل</dt>
+            <dd>{taxonomy.funding[opportunity.funding] || 'غير محدد'}</dd>
+          </div>
+        </dl>
       </div>
     </header>
   );

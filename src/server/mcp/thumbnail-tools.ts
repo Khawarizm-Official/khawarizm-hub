@@ -1,7 +1,11 @@
 import { ToolError } from '@/server/ai';
 import * as content from '@/server/content/content-service';
 import { prepareThumbnail, storeThumbnail } from '@/server/media/thumbnail-storage';
-import { THUMBNAIL_MAX_INPUT_BYTES, isThumbnailKey } from '@/shared/lib/thumbnails';
+import {
+  THUMBNAIL_MAX_INPUT_BYTES,
+  isThumbnailKey,
+  thumbnailPublicPath,
+} from '@/shared/lib/thumbnails';
 import type { AiToken } from '@/server/ai/types';
 import { denied, type ToolContext } from './collection-tools';
 
@@ -39,7 +43,7 @@ export async function prepareThumbnailTool(args: Args) {
     bytes: prepared.bytes.length,
     image_base64: prepared.bytes.toString('base64'),
     instructions:
-      'Pass image_base64 from this result to upload_opportunity_thumbnail, then pass the returned key to create_opportunity or update_opportunity.',
+      'Pass image_base64 from this result to upload_opportunity_thumbnail, then pass the returned key to thumbnail or gallery[] in create_opportunity or update_opportunity.',
   };
 }
 
@@ -56,11 +60,11 @@ export async function uploadThumbnailTool(args: Args) {
     height: stored.height,
     bytes: stored.bytes.length,
     instructions:
-      'Associate this key with the thumbnail field. Use an empty string to remove a thumbnail and omit the field to preserve an existing one.',
+      'Associate this key with thumbnail or gallery[]. Use an empty string or [] to remove images and omit those fields to preserve existing images.',
   };
 }
 
-/** Retrieves the thumbnail reference of one opportunity without exposing the storage service key. */
+/** Retrieves the image references of one opportunity without exposing the storage service key. */
 export async function getThumbnailTool(token: AiToken, args: Args) {
   const access = token.permissions.collections.opportunities;
   if (access.read === 'none') throw denied('read', 'opportunities');
@@ -69,12 +73,17 @@ export async function getThumbnailTool(token: AiToken, args: Args) {
   const item = await content.get('opportunities', id);
   if (access.read === 'published' && !item.published) throw new ToolError('Not found');
   const key = String(item.thumbnail || '');
+  const gallery = Array.isArray(item.gallery)
+    ? [...new Set(item.gallery.map(String).filter((galleryKey) => isThumbnailKey(galleryKey)))]
+    : [];
   return {
     id: item.id,
     title: item.title,
     thumbnail: key,
+    gallery,
     hasThumbnail: isThumbnailKey(key),
-    url: isThumbnailKey(key) ? `/api/media/opportunity-thumbnails/${key}` : null,
+    url: isThumbnailKey(key) ? thumbnailPublicPath(key) : null,
+    galleryUrls: gallery.map((galleryKey) => thumbnailPublicPath(galleryKey)),
     width: 1200,
     height: 675,
   };
