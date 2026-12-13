@@ -63,7 +63,7 @@ export async function OpportunityCategoryPage({ params }: { params: Promise<{ ty
       <section className="container section" style={{ paddingTop: 36 }}>
         <nav className="crumbs t-small" aria-label="مسار الصفحة">
           <Link href="/">الرئيسية</Link> / <Link href={opportunitiesPath}>الفرص</Link> /{' '}
-          <span>{style.label}</span>
+          <span className="crumbs__current">{style.label}</span>
         </nav>
         <p className="t-eyebrow">الفرص</p>
         <h1 className="t-h3">

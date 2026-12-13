@@ -1,3 +1,4 @@
+import { isNewOpportunity } from '@/shared/lib/opportunity-freshness';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 
@@ -65,12 +66,14 @@ export function filterOpportunities(
   opportunities: Opportunity[],
   filters: OpportunityFilters,
   limit = 0,
+  previousVisit = 0,
 ): Opportunity[] {
   const matches = opportunities.filter(
     (opportunity) =>
       (filters.type === ALL || opportunity.type === filters.type) &&
       (filters.status === ALL || opportunity.status === filters.status) &&
       (filters.country === ALL || opportunity.country === filters.country) &&
+      (!filters.new || isNewOpportunity(opportunity, previousVisit)) &&
       matchesSearch(opportunity, filters.q),
   );
   return limit ? matches.slice(0, limit) : matches;

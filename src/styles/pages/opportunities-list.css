@@ -20,3 +20,40 @@
   gap: 18px;
   margin-top: 32px;
 }
+.filters__new {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+.filters__new .chip {
+  cursor: pointer;
+}
+.results-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.results__count {
+  margin: 0;
+  color: var(--ink-soft);
+  font: 600 var(--fs-small) / var(--lh-small) var(--font-ui);
+}
+.results__clear {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  cursor: pointer;
+  font: 700 var(--fs-small) / var(--lh-small) var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.results__clear:hover {
+  color: var(--ink);
+}
+.results__clear:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 4px;
+}

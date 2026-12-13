@@ -15,7 +15,10 @@ import {
   opportunityHeroImage,
 } from '@/features/opportunities/lib/opportunity-images';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
+import { buildApiBundle, buildSiteData } from '@/server/content/public-bundle';
 import { impactLevel } from '@/features/pulse';
+import { pluralAr } from '@/shared/lib/format';
+import { isNewOpportunity } from '@/shared/lib/opportunity-freshness';
 import {
   isOwnSharedArrival,
   readSharedId,
@@ -137,6 +140,130 @@ ok('deep links accept volunteering and ignore unknown values', () => {
   assert.equal(applyQueryFilters('?type=zzz', EMPTY_FILTERS).type, ALL);
   assert.equal(applyQueryFilters('?q=%D8%AA%D8%B7%D9%88%D8%B9', EMPTY_FILTERS).q, 'تطوع');
   assert.equal(applyQueryFilters('?new=1', EMPTY_FILTERS).new, true);
+});
+
+ok('daysLeft is derived only for confirmed, non-ended deadlines', () => {
+  const opportunities = [
+    base({
+      id: 'opp-today',
+      deadline: '2026-12-13',
+      deadlineStatus: 'date',
+    }),
+    base({
+      id: 'opp-week',
+      deadline: '2026-12-20',
+      deadlineStatus: 'date',
+    }),
+    base({
+      id: 'opp-past',
+      deadline: '2026-12-12',
+      deadlineStatus: 'date',
+    }),
+    base({
+      id: 'opp-ended',
+      status: 'ended',
+      deadline: '2026-12-20',
+      deadlineStatus: 'date',
+    }),
+    base({
+      id: 'opp-rolling',
+      deadlineStatus: 'rolling',
+      deadline: '',
+    }),
+  ];
+  const data = buildSiteData(
+    {
+      settings: {},
+      opportunities,
+      courses: [],
+      groups: [],
+      activities: [],
+    },
+    '2026-12-13',
+  );
+  const byId = new Map(data.opportunities.map((opportunity) => [opportunity.id, opportunity]));
+  assert.equal(byId.get('opp-today')?.daysLeft, 0);
+  assert.equal(byId.get('opp-week')?.daysLeft, 7);
+  assert.equal(byId.get('opp-past')?.status, 'ended');
+  assert.equal(byId.get('opp-past')?.daysLeft, undefined);
+  assert.equal(byId.get('opp-ended')?.daysLeft, undefined);
+  assert.equal(byId.get('opp-rolling')?.daysLeft, undefined);
+});
+
+ok('the site bundle keeps ended opportunities last without changing the API order', () => {
+  const opportunities = [
+    base({
+      id: 'opp-ended-first',
+      status: 'ended',
+      featured: true,
+      updatedAt: '2026-12-12T00:00:00.000Z',
+      deadline: '2099-12-12',
+      deadlineStatus: 'date',
+    }),
+    base({
+      id: 'opp-featured',
+      featured: true,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    }),
+    base({
+      id: 'opp-recent',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    }),
+  ];
+  const raw = {
+    settings: {},
+    opportunities,
+    courses: [],
+    groups: [],
+    activities: [],
+  };
+  assert.deepEqual(
+    buildSiteData(raw, '2026-12-13').opportunities.map((opportunity) => opportunity.id),
+    ['opp-featured', 'opp-recent', 'opp-ended-first'],
+  );
+  assert.deepEqual(
+    buildApiBundle(raw).opportunities.map((opportunity) => opportunity.id),
+    ['opp-ended-first', 'opp-recent', 'opp-featured'],
+  );
+});
+
+ok('new filtering uses the publication time and the previous visit', () => {
+  const previousVisit = Date.parse('2026-12-10T00:00:00.000Z');
+  const fresh = base({
+    id: 'opp-fresh',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    publishedAt: '2026-12-11T00:00:00.000Z',
+  });
+  const stale = base({
+    id: 'opp-stale',
+    createdAt: '2026-12-02T00:00:00.000Z',
+    publishedAt: '2026-12-09T00:00:00.000Z',
+  });
+  assert.equal(isNewOpportunity(fresh, previousVisit), true);
+  assert.equal(isNewOpportunity(stale, previousVisit), false);
+  assert.deepEqual(
+    filterOpportunities([fresh, stale], { ...EMPTY_FILTERS, new: true }, 0, previousVisit).map(
+      (opportunity) => opportunity.id,
+    ),
+    ['opp-fresh'],
+  );
+});
+
+ok('Arabic plural forms cover zero, one, two, few, many and other', () => {
+  const forms = {
+    zero: 'zero',
+    one: 'one',
+    two: 'two',
+    few: 'few:{n}',
+    many: 'many:{n}',
+    other: 'other:{n}',
+  };
+  assert.equal(pluralAr(0, forms), 'zero');
+  assert.equal(pluralAr(1, forms), 'one');
+  assert.equal(pluralAr(2, forms), 'two');
+  assert.equal(pluralAr(3, forms), 'few:٣');
+  assert.equal(pluralAr(11, forms), 'many:١١');
+  assert.equal(pluralAr(100, forms), 'other:١٠٠');
 });
 
 ok('search accepts a trailing space while the user types', () => {

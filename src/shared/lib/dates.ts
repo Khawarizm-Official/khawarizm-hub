@@ -1,3 +1,4 @@
+import { pluralAr, type ArabicPluralForms } from '@/shared/lib/format';
 import { taxonomy } from '@/shared/schema';
 import type { DeadlineStatus, Opportunity } from '@/shared/types/domain';
 
@@ -86,6 +87,20 @@ export function daysLeft(item: DeadlineFields, todayIso: string = today()): numb
   if (deadline === null || start === null) return undefined;
   const difference = Math.round((deadline - start) / (24 * 60 * 60 * 1000));
   return difference >= 0 ? difference : undefined;
+}
+
+export const DAYS_LEFT_FORMS: ArabicPluralForms = {
+  zero: 'باقي النهارده',
+  one: 'باقي يوم',
+  two: 'باقي يومين',
+  few: 'باقي {n} أيام',
+  many: 'باقي {n} يوم',
+  other: 'باقي {n} يوم',
+};
+
+/** The short countdown label shown on cards and detail pages. */
+export function daysLeftLabel(days: number): string {
+  return pluralAr(days, DAYS_LEFT_FORMS);
 }
 
 /** An "open" opportunity is shown as "ended" only when it has a confirmed date that passed. */

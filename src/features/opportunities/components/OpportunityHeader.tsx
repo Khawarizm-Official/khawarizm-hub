@@ -2,7 +2,7 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { CopyLinkButton } from '@/features/share';
 import { categoryColorVars } from '@/shared/config/category-colors';
-import { formatDeadline } from '@/shared/lib/dates';
+import { daysLeftLabel, formatDeadline } from '@/shared/lib/dates';
 import { isPlaceholder } from '@/shared/lib/format';
 import { thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { taxonomy } from '@/shared/schema';
@@ -67,7 +67,12 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
 
         <dl className="opp-hero__meta">
           <div>
-            <dt>آخر موعد</dt>
+            <dt>
+              آخر موعد
+              {opportunity.daysLeft !== undefined ? (
+                <span className="chip chip--sm bg-coral">{daysLeftLabel(opportunity.daysLeft)}</span>
+              ) : null}
+            </dt>
             <dd>{formatDeadline(opportunity)}</dd>
           </div>
           <div>

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getPublicData } from '@/server/content/public-data';
+import { deadlineText } from '@/shared/lib/dates';
 import { findOpportunity } from './find-opportunity';
 
 const DESCRIPTION_MAX_LENGTH = 160;
@@ -10,10 +11,9 @@ export async function buildOpportunityMetadata(id: string): Promise<Metadata> {
   if (!opportunity) {
     return { title: 'الفرصة مش موجودة', robots: { index: false, follow: false } };
   }
-  const description = (opportunity.summary || opportunity.title || '').slice(
-    0,
-    DESCRIPTION_MAX_LENGTH,
-  );
+  const description = (
+    deadlineText(opportunity) + ' · ' + (opportunity.summary || opportunity.title || '')
+  ).slice(0, DESCRIPTION_MAX_LENGTH);
   const url = `/opportunities/${encodeURIComponent(opportunity.id)}`;
   return {
     title: opportunity.title,

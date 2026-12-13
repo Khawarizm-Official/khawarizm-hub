@@ -292,7 +292,25 @@ const fakeImageResponse = (
     assert.deepEqual(r.j.eligibility, ['شرط 1', 'شرط 2']);
     assert.deepEqual(r.j.gallery, [adminThumbnailKey]);
     assert.equal(r.j.published, false);
+    assert.equal(r.j.publishedAt, undefined);
     id = r.j.id;
+  });
+  await ok('publishedAt is recorded once on create and is never replaced', async () => {
+    const created = await call('POST', '/admin/opportunities', {
+      title: 'فرصة منشورة مباشرة',
+      type: 'grant',
+      published: true,
+    });
+    assert.equal(created.s, 201);
+    assert.ok(created.j.publishedAt);
+    assert.ok(Number.isFinite(Date.parse(created.j.publishedAt)));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const updated = await call('PUT', '/admin/opportunities/' + created.j.id, {
+      title: 'فرصة منشورة مباشرة - بعد التحديث',
+    });
+    assert.equal(updated.s, 200);
+    assert.equal(updated.j.publishedAt, created.j.publishedAt);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + created.j.id)).s, 200);
   });
   await ok('validation: bad type / bad url / missing title', async () => {
     assert.equal((await call('POST', '/admin/opportunities', { title: 'x', type: 'zzz' })).s, 422);
@@ -372,7 +390,9 @@ const fakeImageResponse = (
     assert.equal((await call('GET', '/public')).j.opportunities.length, 0),
   );
   await ok('publish -> public; expired open -> ended; gallery normalization', async () => {
-    assert.equal((await call('PUT', '/admin/opportunities/' + id, { published: true })).s, 200);
+    const published = await call('PUT', '/admin/opportunities/' + id, { published: true });
+    assert.equal(published.s, 200);
+    assert.ok(published.j.publishedAt);
     const o = (await call('GET', '/public')).j.opportunities;
     assert.equal(o.length, 1);
     assert.equal(o[0].status, 'ended');
@@ -390,6 +410,7 @@ const fakeImageResponse = (
       gallery: [...six, six[0], six[1]],
     });
     assert.equal(expanded.s, 200);
+    assert.equal(expanded.j.publishedAt, published.j.publishedAt);
     assert.deepEqual(expanded.j.gallery, six);
     assert.deepEqual((await call('GET', '/public')).j.opportunities[0].gallery, six);
     // An empty list removes every extra image.

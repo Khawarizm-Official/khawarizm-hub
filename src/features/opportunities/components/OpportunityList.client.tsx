@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
+import { pluralAr, type ArabicPluralForms } from '@/shared/lib/format';
+import { useVisitorState } from '@/shared/lib/visitor';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -20,6 +22,15 @@ const FILTER_GROUPS: { key: FilterKey; label: string; options: Record<string, st
   { key: 'status', label: 'الحالة', options: taxonomy.statuses },
   { key: 'country', label: 'الدولة', options: taxonomy.countries },
 ];
+
+const RESULT_FORMS: ArabicPluralForms = {
+  zero: 'مفيش فرص',
+  one: 'فرصة واحدة',
+  two: 'فرصتين',
+  few: '{n} فرص',
+  many: '{n} فرصة',
+  other: '{n} فرصة',
+};
 
 interface OpportunityListProps {
   opportunities?: Opportunity[];
@@ -50,12 +61,19 @@ export function OpportunityList({
     setFilters,
     resetFilters,
   } = useQueryFilters(initialFilters, lockType, filters);
+  const visitor = useVisitorState();
   // A category page keeps its own category: switching happens through the category links above.
   const groups = FILTER_GROUPS;
   const list = useMemo(
-    () => filterOpportunities(opportunities, state, limit),
-    [opportunities, state, limit],
+    () => filterOpportunities(opportunities, state, limit, visitor.prevVisit),
+    [opportunities, state, limit, visitor.prevVisit],
   );
+  const hasActiveFilters =
+    state.status !== ALL ||
+    state.country !== ALL ||
+    !!state.q.trim() ||
+    state.new ||
+    (!lockType && state.type !== ALL);
 
   return (
     <>
@@ -72,6 +90,17 @@ export function OpportunityList({
                 onChange={(event) => setFilters((s) => ({ ...s, q: event.target.value }))}
               />
             </label>
+          </div>
+          <div className="filters__new">
+            <button
+              type="button"
+              className={'chip chip--sm' + (state.new ? ' bg-yellow' : '')}
+              aria-pressed={state.new}
+              onClick={() => setFilters((current) => ({ ...current, new: !current.new }))}
+            >
+              <Icon name={state.new ? 'close' : 'bell'} size={15} />
+              الجديد من آخر زيارة
+            </button>
           </div>
           <div className="filters">
             {groups.map((group) => {
@@ -106,7 +135,20 @@ export function OpportunityList({
         </>
       ) : null}
 
-      <div className="grid grid--3" aria-live="polite">
+      {filters ? (
+        <div className="results-bar">
+          <p className="results__count" aria-live="polite">
+            عدد الفرص: {pluralAr(list.length, RESULT_FORMS)}
+          </p>
+          {hasActiveFilters ? (
+            <button type="button" className="results__clear" onClick={resetFilters}>
+              امسح الفلاتر
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid grid--3">
         {list.map((opportunity) => (
           <OpportunityCard key={opportunity.id} opportunity={opportunity} />
         ))}

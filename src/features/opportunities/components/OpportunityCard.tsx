@@ -2,11 +2,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { categoryColorVars } from '@/shared/config/category-colors';
-import { deadlineText } from '@/shared/lib/dates';
+import { daysLeftLabel, deadlineText } from '@/shared/lib/dates';
 import { isThumbnailKey, thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { NewBadge } from './NewBadge.client';
 
 /** One opportunity in a list, grid or related-opportunities section. */
 export function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
@@ -43,11 +44,19 @@ export function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
 
       <div className="opp-card__body">
         <div className="opp-card__topline">
-          {funding ? (
-            <span className={'chip chip--sm' + (opportunity.funding === 'free' ? ' bg-green' : '')}>
-              {funding}
-            </span>
-          ) : null}
+          <div className="opp-card__chips">
+            <NewBadge opportunity={opportunity} />
+            {funding ? (
+              <span
+                className={'chip chip--sm' + (opportunity.funding === 'free' ? ' bg-green' : '')}
+              >
+                {funding}
+              </span>
+            ) : null}
+            {opportunity.daysLeft !== undefined && opportunity.daysLeft <= 7 ? (
+              <span className="chip chip--sm bg-coral">{daysLeftLabel(opportunity.daysLeft)}</span>
+            ) : null}
+          </div>
           <span className="opp-card__status">
             <span
               className={

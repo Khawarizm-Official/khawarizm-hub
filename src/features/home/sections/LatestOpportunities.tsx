@@ -6,6 +6,9 @@ import type { Opportunity } from '@/shared/types/domain';
 const LATEST_COUNT = 3;
 
 export function LatestOpportunities({ opportunities }: { opportunities: Opportunity[] }) {
+  const active = opportunities.filter((opportunity) => opportunity.status !== 'ended');
+  const visible = active.length ? active : opportunities;
+
   return (
     <section className="container section--tight">
       <div className="cluster between section-head" style={{ alignItems: 'flex-end' }}>
@@ -22,7 +25,7 @@ export function LatestOpportunities({ opportunities }: { opportunities: Opportun
           كل الفرص ←
         </Link>
       </div>
-      <OpportunityList opportunities={opportunities} limit={LATEST_COUNT} />
+      <OpportunityList opportunities={visible} limit={LATEST_COUNT} />
     </section>
   );
 }

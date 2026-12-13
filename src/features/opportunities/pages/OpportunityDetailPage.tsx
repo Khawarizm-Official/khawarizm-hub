@@ -49,7 +49,7 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
               <Link href={opportunityCategoryPath(opportunity.type)}>{style.label}</Link>
             </>
           ) : null}{' '}
-          / <span>{opportunity.title}</span>
+          / <span className="crumbs__current">{opportunity.title}</span>
         </nav>
         <OpportunityHeader opportunity={opportunity} />
         <div className="detail__layout">

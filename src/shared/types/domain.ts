@@ -45,6 +45,10 @@ export type Opportunity = ItemBase & {
   thumbnail: string;
   /** Optional extra private image keys shown in the detail-page gallery. */
   gallery?: string[];
+  /** ISO timestamp of the first publication; it is never replaced later. */
+  publishedAt?: string;
+  /** Whole days left until a confirmed deadline, derived for public site data. */
+  daysLeft?: number;
   featured: boolean;
   published: boolean;
 };

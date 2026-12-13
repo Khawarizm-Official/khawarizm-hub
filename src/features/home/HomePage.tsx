@@ -2,6 +2,7 @@ import { PulseStrip } from '@/features/pulse';
 import { getPublicData } from '@/server/content/public-data';
 import { getLatestVideo } from '@/server/youtube/get-latest-video';
 import { CommunityBand } from './sections/CommunityBand';
+import { ClosingSoon } from './sections/ClosingSoon';
 import { Hero } from './sections/Hero';
 import { HowItWorks } from './sections/HowItWorks';
 import { LatestOpportunities } from './sections/LatestOpportunities';
@@ -18,8 +19,9 @@ export async function HomePage() {
       <PulseStrip opportunities={data.opportunities} />
       <Hero channelUrl={channelUrl} />
       <LatestVideo video={video} channelUrl={channelUrl} />
-      <HowItWorks />
+      <ClosingSoon opportunities={data.opportunities} />
       <LatestOpportunities opportunities={data.opportunities} />
+      <HowItWorks />
       <Services />
       <CommunityBand />
     </main>

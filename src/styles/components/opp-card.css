@@ -121,6 +121,13 @@
   gap: 10px;
   min-height: 25px;
 }
+.opp-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 .opp-card__status {
   display: inline-flex;
   align-items: center;
@@ -316,6 +323,10 @@
   border-inline-end: 0;
 }
 .opp-hero__meta dt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 4px;
   color: var(--ink-soft);
   font: 600 12px/18px var(--font-ui);

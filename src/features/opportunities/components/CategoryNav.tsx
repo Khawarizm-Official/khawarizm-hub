@@ -1,11 +1,20 @@
+'use client';
+
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { categoryColorVars } from '@/shared/config/category-colors';
 import { opportunitiesPath, opportunityCategoryPath } from '@/shared/config/categories';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 
 /** Links to every category listing; the current one is filled with its category colour. */
 export function CategoryNav({ active }: { active?: string }) {
+  const activeLink = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 820px)').matches) return;
+    activeLink.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [active]);
+
   return (
     <nav className="choice category-nav" aria-label="تصنيفات الفرص">
       <Link
@@ -21,6 +30,7 @@ export function CategoryNav({ active }: { active?: string }) {
         const selected = active === key;
         return (
           <Link
+            ref={selected ? activeLink : undefined}
             key={key}
             className={'chip category-chip' + (selected ? ' is-active' : '')}
             style={categoryColorVars(key) as CSSProperties}

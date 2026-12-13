@@ -9,6 +9,14 @@
 .crumbs a {
   color: var(--ink-soft);
 }
+.crumbs__current {
+  display: inline-block;
+  max-width: min(60vw, 36rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .detail__layout {
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(280px, 0.75fr);

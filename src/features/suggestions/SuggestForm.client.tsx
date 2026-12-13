@@ -2,6 +2,7 @@
 
 import { Fragment, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { Icon } from '@/shared/ui/Icon';
 
 const SUGGESTION_KINDS = [
   { id: 'k1', value: 'idea', label: 'فكرة' },
@@ -101,11 +102,14 @@ export function SuggestForm() {
           required
         />
       </div>
-      <p className="hand-note" data-form-msg role="alert" style={{ marginBottom: 12 }}>
-        {message}
-      </p>
+      {message ? (
+        <p className="form-note" data-form-msg role="alert">
+          <Icon name="warn" size={20} />
+          <span>{message}</span>
+        </p>
+      ) : null}
       <button className="btn sketch" type="submit" disabled={busy}>
-        ابعت الاقتراح ←
+        {busy ? 'بيتبعت...' : 'ابعت الاقتراح ←'}
       </button>
     </form>
   );
