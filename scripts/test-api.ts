@@ -19,6 +19,13 @@ import { parseFeed, parseVideoId } from '@/server/youtube';
 // Test responses are asserted at runtime, so their shape is deliberately loose.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
+interface CallOptions {
+  cookie?: boolean;
+  csrf?: boolean;
+  /** Defaults to the API origin; `null` omits Origin and a string sends a custom origin. */
+  origin?: string | null;
+  userAgent?: string;
+}
 const PORT = 3900 + Math.floor(Math.random() * 90),
   BASE = 'http://localhost:' + PORT,
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
@@ -63,15 +70,12 @@ const stop = () => {
 };
 let cookie = '',
   n = 0;
-const call = async (
-  m: string,
-  p: string,
-  body?: Json,
-  o: { cookie?: boolean; csrf?: boolean } = {},
-) => {
+const call = async (m: string, p: string, body?: Json, o: CallOptions = {}) => {
   const h: Record<string, string> = { 'Content-Type': 'application/json' };
   if (o.cookie !== false && cookie) h.Cookie = cookie;
   if (o.csrf !== false && m !== 'GET') h['X-Hub-Admin'] = '1';
+  if (o.origin !== null) h.Origin = o.origin || BASE;
+  if (o.userAgent) h['User-Agent'] = o.userAgent;
   const r = await fetch(BASE + '/api' + p, {
     method: m,
     headers: h,
@@ -79,7 +83,8 @@ const call = async (
   });
   const sc = r.headers.get('set-cookie');
   if (sc && /hub_admin=[^;]/.test(sc)) cookie = sc.split(';')[0];
-  return { s: r.status, j: await r.json().catch(() => ({})) };
+  const j = await r.json().catch(() => ({}));
+  return { s: r.status, j, r };
 };
 const ok = (name: string, fn: () => Promise<unknown>) =>
   fn().then(
@@ -450,6 +455,119 @@ const fakeImageResponse = (
         'opportunities/legacy-6.webp',
       ],
     );
+  });
+  const pulseVisitorA = 'a'.repeat(24);
+  const pulseVisitorB = 'b'.repeat(24);
+  const pulseVisitorBot = 'c'.repeat(24);
+  const pulseShareId = 's'.repeat(12);
+  const pulsePost = (path: string, body: Json, options: CallOptions = {}) =>
+    call('POST', path, body, { cookie: false, csrf: false, ...options });
+  await ok('pulse: POSTs require same origin and validate visitor ids', async () => {
+    const visit = { vid: pulseVisitorA };
+    assert.equal((await pulsePost('/pulse/visit', visit, { origin: null })).s, 403);
+    assert.equal(
+      (await pulsePost('/pulse/visit', visit, { origin: 'https://evil.example' })).s,
+      403,
+    );
+    assert.equal((await pulsePost('/pulse/visit', { vid: 'too-short' })).s, 422);
+  });
+  await ok('pulse: visitor numbers are stable and sequential', async () => {
+    const first = await pulsePost('/pulse/visit', { vid: pulseVisitorA });
+    assert.equal(first.s, 200);
+    assert.equal(first.j.number, 1);
+    assert.equal(first.j.fresh, true);
+    assert.equal(first.j.today, 1);
+
+    const repeated = await pulsePost('/pulse/visit', { vid: pulseVisitorA });
+    assert.equal(repeated.s, 200);
+    assert.equal(repeated.j.number, 1);
+    assert.equal(repeated.j.fresh, false);
+    assert.equal(repeated.j.today, 1);
+
+    const second = await pulsePost('/pulse/visit', { vid: pulseVisitorB });
+    assert.equal(second.s, 200);
+    assert.equal(second.j.number, 2);
+    assert.equal(second.j.fresh, true);
+    assert.equal(second.j.today, 2);
+  });
+  await ok('pulse: view, share and open count once per actor', async () => {
+    for (const vid of [pulseVisitorA, pulseVisitorA, pulseVisitorB]) {
+      const event = await pulsePost('/pulse/event', { vid, type: 'view', id });
+      assert.equal(event.s, 200);
+    }
+    for (const vid of [pulseVisitorA, pulseVisitorA, pulseVisitorB]) {
+      const event = await pulsePost('/pulse/event', { vid, type: 'share', id });
+      assert.equal(event.s, 200);
+    }
+    for (const vid of [pulseVisitorA, pulseVisitorA, pulseVisitorB]) {
+      const event = await pulsePost('/pulse/open', {
+        vid,
+        sid: pulseShareId,
+        id,
+      });
+      assert.equal(event.s, 200);
+    }
+
+    const proof = await call('GET', '/pulse/opportunity/' + id);
+    assert.equal(proof.s, 200);
+    assert.equal(proof.j.views, 2);
+    assert.equal(proof.j.sharers, 2);
+    assert.match(proof.r.headers.get('cache-control') || '', /s-maxage=60/);
+
+    const mine = await call('GET', '/pulse/mine?sid=' + pulseShareId);
+    assert.equal(mine.s, 200);
+    assert.equal(mine.j.opens, 2);
+    assert.equal(mine.r.headers.get('cache-control'), 'no-store');
+  });
+  await ok('pulse: unpublished opportunity ids and malformed share ids are refused', async () => {
+    const draft = await call('POST', '/admin/opportunities', {
+      title: 'مسودة النبض',
+      type: 'grant',
+      deadlineStatus: 'none',
+    });
+    assert.equal(draft.s, 201);
+    assert.equal(draft.j.published, false);
+    const event = await pulsePost('/pulse/event', {
+      vid: pulseVisitorA,
+      type: 'view',
+      id: draft.j.id,
+    });
+    assert.equal(event.s, 404);
+    assert.equal((await call('GET', '/pulse/opportunity/' + draft.j.id)).s, 404);
+    assert.equal(
+      (
+        await pulsePost('/pulse/open', {
+          vid: pulseVisitorA,
+          sid: 'bad',
+          id,
+        })
+      ).s,
+      422,
+    );
+    assert.equal((await call('DELETE', '/admin/opportunities/' + draft.j.id)).s, 200);
+  });
+  await ok('pulse: bot traffic is accepted but never counted', async () => {
+    const botVisit = await pulsePost(
+      '/pulse/visit',
+      { vid: pulseVisitorBot },
+      { userAgent: 'Googlebot/2.1' },
+    );
+    assert.equal(botVisit.s, 200);
+    assert.deepEqual(botVisit.j, { ok: true });
+    const botEvent = await pulsePost(
+      '/pulse/event',
+      { vid: pulseVisitorBot, type: 'view', id },
+      { userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+    );
+    assert.equal(botEvent.s, 200);
+    assert.deepEqual(botEvent.j, { ok: true });
+
+    const proof = await call('GET', '/pulse/opportunity/' + id);
+    assert.equal(proof.j.views, 2);
+    assert.equal(proof.j.sharers, 2);
+    const overview = (await call('GET', '/admin/overview')).j;
+    assert.equal(overview.pulse.visitors, 2);
+    assert.equal(overview.pulse.today, 2);
   });
   await ok('opportunities: internship/job + missing deadline status + notes', async () => {
     const internship = await call('POST', '/admin/opportunities', {
@@ -1384,6 +1502,87 @@ const fakeImageResponse = (
       assert.equal((await fetch(BASE + '/api/public')).headers.get('etag'), e1);
     },
   );
+  await ok('pulse: ephemeral storage disables pulse without breaking the site', async () => {
+    const disabledPort = PORT + 200;
+    const disabledBase = 'http://localhost:' + disabledPort;
+    const disabledServer = spawn(
+      process.execPath,
+      ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+      {
+        cwd: root,
+        env: Object.assign({}, env, {
+          PORT: String(disabledPort),
+          VERCEL: '1',
+          SUPABASE_URL: '',
+          SUPABASE_SERVICE_ROLE_KEY: '',
+          SUPABASE_SECRET_KEY: '',
+          NEXT_PUBLIC_SUPABASE_URL: '',
+        }),
+      },
+    );
+    try {
+      for (let i = 0; i < 40; i++) {
+        try {
+          await fetch(disabledBase + '/');
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+      }
+      const response = await fetch(disabledBase + '/api/pulse/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: disabledBase },
+        body: JSON.stringify({ vid: pulseVisitorA }),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { disabled: true });
+    } finally {
+      disabledServer.kill();
+    }
+  });
+  await ok('pulse: a missing database migration degrades to disabled', async () => {
+    const missingPort = PORT + 300;
+    const missingMockPort = PORT + 400;
+    const missingBase = 'http://localhost:' + missingPort;
+    const missingKey = 'sb_secret_missing_pulse_migration';
+    const missingMock = createPostgrestMock(missingMockPort, missingKey, {
+      pulseRpcs: false,
+    });
+    const missingServer = spawn(
+      process.execPath,
+      ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+      {
+        cwd: root,
+        env: Object.assign({}, env, {
+          PORT: String(missingPort),
+          SUPABASE_URL: 'http://localhost:' + missingMockPort,
+          SUPABASE_SERVICE_ROLE_KEY: missingKey,
+          SUPABASE_SECRET_KEY: '',
+          NEXT_PUBLIC_SUPABASE_URL: '',
+        }),
+      },
+    );
+    try {
+      for (let i = 0; i < 40; i++) {
+        try {
+          await fetch(missingBase + '/');
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+      }
+      const response = await fetch(missingBase + '/api/pulse/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: missingBase },
+        body: JSON.stringify({ vid: pulseVisitorA }),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { disabled: true });
+    } finally {
+      missingServer.kill();
+      missingMock.close();
+    }
+  });
   await ok('health: round-trips the database', async () => {
     const r = await call('GET', '/health');
     assert.equal(r.s, 200);

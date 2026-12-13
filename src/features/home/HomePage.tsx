@@ -1,4 +1,4 @@
-import { PulseBeacon, PulseStrip } from '@/features/pulse';
+import { PulseStrip } from '@/features/pulse';
 import { getPublicData } from '@/server/content/public-data';
 import { getLatestVideo } from '@/server/youtube/get-latest-video';
 import { CommunityBand } from './sections/CommunityBand';
@@ -15,7 +15,6 @@ export async function HomePage() {
   const channelUrl = data.settings.links.youtube || '#';
   return (
     <main id="main">
-      <PulseBeacon />
       <PulseStrip opportunities={data.opportunities} />
       <Hero channelUrl={channelUrl} />
       <LatestVideo video={video} channelUrl={channelUrl} />

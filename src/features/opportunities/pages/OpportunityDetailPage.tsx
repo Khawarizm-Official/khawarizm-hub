@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { OpportunityViewTracker } from '@/features/pulse';
 import { ActionBar, AfterApplyNudge, SharedArrival } from '@/features/share';
 import { getPublicData } from '@/server/content/public-data';
 import { opportunityCategoryPath } from '@/shared/config/categories';
@@ -34,6 +35,7 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
     <main id="main">
       <JsonLd data={buildOpportunityBreadcrumb(opportunity)} />
       <JsonLd data={buildOpportunityJsonLd(opportunity)} />
+      <OpportunityViewTracker opportunityId={opportunity.id} />
       <Suspense fallback={null}>
         <SharedArrival opportunity={opportunity} />
       </Suspense>

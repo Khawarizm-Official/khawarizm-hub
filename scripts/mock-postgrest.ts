@@ -16,6 +16,9 @@ const COLUMNS: Record<string, string[]> = {
   hub_ai_proposals: ['id', 'status', 'created_at', 'data'],
   hub_ai_audit: ['id', 't', 'data'],
   hub_oauth_codes: ['hash', 'expires_at', 'created_at'],
+  hub_visitors: ['vid', 'num', 'created_at'],
+  hub_seen: ['kind', 'subject', 'actor', 'created_at'],
+  hub_counters: ['key', 'n'],
 };
 const PRIMARY_KEYS: Record<string, string[]> = {
   hub_items: ['collection', 'id'],
@@ -24,6 +27,9 @@ const PRIMARY_KEYS: Record<string, string[]> = {
   hub_ai_proposals: ['id'],
   hub_ai_audit: ['id'],
   hub_oauth_codes: ['hash'],
+  hub_visitors: ['vid'],
+  hub_seen: ['kind', 'subject', 'actor'],
+  hub_counters: ['key'],
 };
 const RESERVED_PARAMS = ['select', 'order', 'limit', 'offset', 'on_conflict'];
 
@@ -32,7 +38,11 @@ const isLess = (a: unknown, b: string) =>
   Number.isNaN(Number(a)) || Number.isNaN(Number(b)) ? String(a) < b : Number(a) < Number(b);
 
 /** Starts the mock on `port`; requests must carry `key` as the apikey header. */
-export function createPostgrestMock(port: number, key: string): http.Server {
+export function createPostgrestMock(
+  port: number,
+  key: string,
+  options: { pulseRpcs?: boolean } = {},
+): http.Server {
   const tables: Record<string, Row[]> = {};
   Object.keys(COLUMNS).forEach((name) => (tables[name] = []));
   const storageBuckets = new Map<string, Record<string, unknown>>();
@@ -76,6 +86,105 @@ export function createPostgrestMock(port: number, key: string): http.Server {
       rateWindows.set(rateKey, { hits: 1, reset: now + (body.p_sec as number) * 1000 });
     } else window.hits++;
     return [200, (rateWindows.get(rateKey) as { hits: number }).hits <= (body.p_max as number)];
+  }
+
+  function pulseBump(key: string): number {
+    const row = tables.hub_counters.find((counter) => counter.key === key);
+    if (row) {
+      row.n = Number(row.n || 0) + 1;
+      return Number(row.n);
+    }
+    tables.hub_counters.push({ key, n: 1 });
+    return 1;
+  }
+
+  function pulseVisit(body: Row): Reply {
+    const vid = body.p_vid;
+    const day = body.p_day;
+    if (typeof vid !== 'string' || typeof day !== 'string') {
+      return [400, { message: 'hub_visit requires p_vid and p_day' }];
+    }
+
+    let visitor = tables.hub_visitors.find((row) => row.vid === vid);
+    const fresh = !visitor;
+    if (!visitor) {
+      const num = pulseBump('visitors');
+      visitor = { vid, num, created_at: new Date().toISOString() };
+      tables.hub_visitors.push(visitor);
+    }
+
+    const seen = tables.hub_seen.find(
+      (row) => row.kind === 'day' && row.subject === day && row.actor === vid,
+    );
+    if (!seen) {
+      tables.hub_seen.push({
+        kind: 'day',
+        subject: day,
+        actor: vid,
+        created_at: new Date().toISOString(),
+      });
+      pulseBump('day:' + day);
+    }
+
+    if (Math.random() < 0.01) {
+      const cutoff = Date.now() - 40 * 24 * 60 * 60 * 1000;
+      tables.hub_seen = tables.hub_seen.filter((row) => {
+        if (row.kind !== 'day') return true;
+        const createdAt = Date.parse(String(row.created_at || ''));
+        return !Number.isFinite(createdAt) || createdAt >= cutoff;
+      });
+    }
+
+    return [
+      200,
+      {
+        number: Number(visitor.num || 0),
+        fresh,
+        today: Number(
+          tables.hub_counters.find((counter) => counter.key === 'day:' + day)?.n || 0,
+        ),
+      },
+    ];
+  }
+
+  function pulseTrack(body: Row): Reply {
+    const kind = body.p_kind;
+    const subject = body.p_subject;
+    const actor = body.p_actor;
+    const counter = body.p_counter;
+    if (
+      typeof kind !== 'string' ||
+      typeof subject !== 'string' ||
+      typeof actor !== 'string' ||
+      typeof counter !== 'string'
+    ) {
+      return [400, { message: 'hub_track requires four text arguments' }];
+    }
+    const seen = tables.hub_seen.find(
+      (row) => row.kind === kind && row.subject === subject && row.actor === actor,
+    );
+    if (seen) return [200, false];
+    tables.hub_seen.push({
+      kind,
+      subject,
+      actor,
+      created_at: new Date().toISOString(),
+    });
+    pulseBump(counter);
+    return [200, true];
+  }
+
+  function pulseCounts(body: Row): Reply {
+    const keys = body.p_keys;
+    if (!Array.isArray(keys) || keys.some((key) => typeof key !== 'string')) {
+      return [400, { message: 'hub_counts requires p_keys' }];
+    }
+    const counts: Record<string, number> = {};
+    for (const key of keys) {
+      const row = tables.hub_counters.find((counter) => counter.key === key);
+      if (row) counts[key] = Number(row.n || 0);
+    }
+    return [200, counts];
   }
 
   function publicBundle(): Reply {
@@ -224,6 +333,19 @@ export function createPostgrestMock(port: number, key: string): http.Server {
     const name = decodeURIComponent(match[1]);
     if (name === 'rpc/hub_rate_limit') return rateLimit(body as Row);
     if (name === 'rpc/hub_public_bundle') return publicBundle();
+    const pulseRpcNames = ['hub_bump', 'hub_visit', 'hub_track', 'hub_counts'];
+    if (options.pulseRpcs === false && pulseRpcNames.includes(name.replace('rpc/', ''))) {
+      return [404, { code: 'PGRST202', message: 'unknown function' }];
+    }
+    if (name === 'rpc/hub_bump') {
+      const key = (body as Row)?.p_key;
+      return typeof key === 'string'
+        ? [200, pulseBump(key)]
+        : [400, { message: 'hub_bump requires p_key' }];
+    }
+    if (name === 'rpc/hub_visit') return pulseVisit((body || {}) as Row);
+    if (name === 'rpc/hub_track') return pulseTrack((body || {}) as Row);
+    if (name === 'rpc/hub_counts') return pulseCounts((body || {}) as Row);
     if (name.startsWith('rpc/')) return [404, { code: 'PGRST202', message: 'unknown function' }];
     if (!tables[name])
       return [404, { code: '42P01', message: 'relation ' + name + ' does not exist' }];

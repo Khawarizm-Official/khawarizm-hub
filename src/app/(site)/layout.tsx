@@ -1,3 +1,4 @@
+import { PulseBeacon } from '@/features/pulse';
 import { getPublicData } from '@/server/content/public-data';
 import { buildSiteJsonLd } from '@/shared/seo/json-ld';
 import { JsonLd } from '@/shared/ui/JsonLd';
@@ -19,6 +20,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       </a>
       <Announcement announcement={data.settings.announcement} />
       <Header links={links} />
+      <PulseBeacon />
       {children}
       <Footer links={links} />
       <Toast />
