@@ -18,7 +18,7 @@ export async function HomePage() {
   return (
     <main id="main">
       <Hero video={video} channelUrl={channelUrl} openCount={openCount} />
-      <PulseStage />
+      <PulseStage opportunities={data.opportunities} />
       <CategoryTiles opportunities={data.opportunities} />
       <ClosingSoon opportunities={data.opportunities} />
       <LatestOpportunities opportunities={data.opportunities} />

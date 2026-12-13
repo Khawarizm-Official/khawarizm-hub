@@ -30,7 +30,7 @@
 }
 .counter__big {
   margin: 6px 0 0;
-  font: 800 clamp(84px, 13vw, 152px) / 1.2 var(--font-display);
+  font: 800 clamp(80px, 10vw, 132px) / 1.2 var(--font-display);
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
@@ -122,48 +122,91 @@
   margin: 0;
   font: 800 34px/1.4 var(--font-display);
 }
-.pulse-overview__impact {
-  display: grid;
-  gap: 12px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--line-soft);
-}
-.pulse-overview__impact-head {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  align-items: center;
-  gap: 16px;
-}
-.pulse-overview__impact-head p {
-  margin: 0;
-}
 .pulse-proof {
   margin: 0;
   color: var(--ink-soft);
 }
-.impact-panel__progress-wrap {
-  display: grid;
-  gap: 8px;
+/* Badge shelf. */
+.shelf {
+  --fill: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
-.impact-panel__progress {
+.shelf__head,
+.shelf__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shelf__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+}
+.badge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.badge-tile b {
+  margin-top: 4px;
+  font: 700 var(--fs-label)/var(--lh-label) var(--font-ui);
+}
+.badge-tile span {
+  font: 400 11px/17px var(--font-body);
+  color: var(--ink-soft);
+}
+.badge-tile svg {
+  transition: transform 0.2s var(--ease);
+}
+.badge-tile:hover svg {
+  transform: rotate(-6deg) scale(1.08);
+}
+.badge-tile[data-earned='false'] svg {
+  filter: grayscale(1);
+  opacity: 0.38;
+}
+.badge-tile[data-earned='true'] svg {
+  animation: pop 0.5s var(--ease) both;
+}
+.badge-tile[data-earned='true'] span {
+  color: #166534;
+}
+.shelf__progress {
+  display: grid;
+  gap: 6px;
+}
+.shelf__bar {
   height: 14px;
   overflow: hidden;
   border: 2px solid var(--ink);
   border-radius: 999px;
-  background: var(--white);
+  background: var(--paper);
 }
-.impact-panel__progress-fill {
+.shelf__bar span {
   display: block;
-  inline-size: var(--impact-progress, 0%);
+  inline-size: var(--progress, 0%);
   block-size: 100%;
   background: var(--c-green);
+  background-color: #16a34a;
   transition: inline-size 0.6s var(--ease);
 }
+.shelf__foot {
+  margin-top: auto;
+}
+.shelf__new {
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
 
-@media (max-width: 820px) {
-  .pulse-overview__impact-head {
-    grid-template-columns: 1fr;
-    gap: 8px;
+@media (min-width: 981px) {
+  /* When the pulse is off the shelf is alone and takes the whole row. */
+  .pulse-stage {
+    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
   }
 }
 
@@ -171,5 +214,8 @@
   .counter {
     min-height: 300px;
     padding: 28px 44px;
+  }
+  .shelf__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

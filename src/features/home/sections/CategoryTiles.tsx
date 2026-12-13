@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { arabicNumber } from '@/shared/lib/format';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
-import { Icon } from '@/shared/ui/Icon';
+import { CategoryArt } from '@/shared/ui/art/CategoryArt';
 
 /** One tap from the home page to each category, with its real count of open opportunities. */
 export function CategoryTiles({ opportunities }: { opportunities: Opportunity[] }) {
@@ -20,9 +20,7 @@ export function CategoryTiles({ opportunities }: { opportunities: Opportunity[] 
                 className={`cat-tile sketch fill-${style.bg} lift`}
                 href={`/opportunities/type/${type}`}
               >
-                <span className="icon-tile sketch">
-                  <Icon name={style.icon} size={28} />
-                </span>
+                <CategoryArt type={type} accent={style.accent} />
                 <b className="cat-tile__name">{style.label}</b>
                 <span className="cat-tile__count">
                   {open > 0 ? `${arabicNumber(open)} مفتوحة` : 'تصفّح'}

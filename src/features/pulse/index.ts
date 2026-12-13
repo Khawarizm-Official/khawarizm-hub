@@ -1,4 +1,5 @@
-export { ImpactPanel } from './ImpactPanel.client';
+export { BadgeShelf } from './BadgeShelf.client';
+export { buildBadges } from './badges';
 export { OPEN_FORMS, OPPORTUNITY_FORMS, impactLevel } from './impact-model';
 export {
   fetchPulseOpens,
