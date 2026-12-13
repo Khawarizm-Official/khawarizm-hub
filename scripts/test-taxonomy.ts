@@ -15,7 +15,16 @@ import {
   opportunityHeroImage,
 } from '@/features/opportunities/lib/opportunity-images';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
+import { impactLevel } from '@/features/pulse';
 import {
+  isOwnSharedArrival,
+  readSharedId,
+  shouldShowAfterApplyNudge,
+  withoutShareParam,
+} from '@/features/share';
+import {
+  isAbortError,
+  runNativeShare,
   shareText,
   shareUrl,
   supportsNativeShare,
@@ -228,6 +237,64 @@ ok('visitor ids are validated and state updates replace the snapshot', () => {
   const after = getVisitorState();
   assert.notStrictEqual(after, before);
   assert.deepEqual(after.shared, ['opp-test']);
+});
+
+ok('shared arrival accepts only a valid public id and removes only that parameter', () => {
+  const url = 'https://khawarizmhub.vercel.app/opportunities/opp-1?s=abc123xyz789&q=grant#apply';
+  assert.equal(readSharedId(url), 'abc123xyz789');
+  assert.equal(readSharedId(url.replace('abc123xyz789', 'INVALID')), null);
+  assert.equal(withoutShareParam(url), '/opportunities/opp-1?q=grant#apply');
+  assert.equal(isOwnSharedArrival('abc123xyz789', 'abc123xyz789'), true);
+  assert.equal(isOwnSharedArrival('abc123xyz789', 'other456789abc'), false);
+});
+
+ok('the after-apply nudge waits, then respects shared and nudged state', () => {
+  const base = {
+    id: 'opp-test',
+    at: 1000,
+    now: 9000,
+    shared: [] as string[],
+    nudged: [] as string[],
+  };
+  assert.equal(shouldShowAfterApplyNudge(base), false);
+  assert.equal(shouldShowAfterApplyNudge({ ...base, now: 9001 }), true);
+  assert.equal(shouldShowAfterApplyNudge({ ...base, now: 9001, shared: ['opp-test'] }), false);
+  assert.equal(shouldShowAfterApplyNudge({ ...base, now: 9001, nudged: ['opp-test'] }), false);
+});
+
+ok('impact levels use real thresholds and stop at the top level', () => {
+  assert.equal(impactLevel(0), null);
+  assert.deepEqual(impactLevel(1), {
+    title: 'فتحت أول باب',
+    nextTitle: 'دليل أصحابك',
+    nextThreshold: 5,
+    remaining: 4,
+  });
+  assert.deepEqual(impactLevel(5), {
+    title: 'دليل أصحابك',
+    nextTitle: 'سفير خوارزم',
+    nextThreshold: 20,
+    remaining: 15,
+  });
+  assert.deepEqual(impactLevel(20), { title: 'سفير خوارزم' });
+});
+
+ok('an aborted native share is never treated as a successful share', async () => {
+  assert.equal(isAbortError({ name: 'AbortError' }), true);
+  assert.equal(isAbortError(new Error('failed')), false);
+  assert.equal(await runNativeShare(async () => undefined), 'shared');
+  assert.equal(
+    await runNativeShare(async () => {
+      throw { name: 'AbortError' };
+    }),
+    'cancelled',
+  );
+  assert.equal(
+    await runNativeShare(async () => {
+      throw new Error('failed');
+    }),
+    'failed',
+  );
 });
 
 console.log(`all ${n} passed`);

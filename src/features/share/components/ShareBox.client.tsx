@@ -2,10 +2,17 @@
 
 import { daysLeft } from '@/shared/lib/dates';
 import { pluralAr } from '@/shared/lib/format';
-import { shareText, shareUrl, telegramShareUrl, whatsappShareUrl } from '@/shared/lib/share';
+import {
+  runNativeShare,
+  shareText,
+  shareUrl,
+  telegramShareUrl,
+  whatsappShareUrl,
+} from '@/shared/lib/share';
 import { useVisitorState } from '@/shared/lib/visitor';
 import type { Opportunity, OpportunityType } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { completeShare } from '../lib/complete-share';
 import { useNativeShare } from '../lib/use-native-share';
 import { CopyLinkButton } from './CopyLinkButton.client';
 
@@ -42,11 +49,11 @@ export function ShareBox({ opportunity }: { opportunity: Opportunity }) {
   const closing = remaining !== undefined && remaining <= 7;
 
   async function nativeShare() {
-    try {
-      await navigator.share({ title: opportunity.title, text, url });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) return;
-    }
+    const result = await runNativeShare(() =>
+      navigator.share({ title: opportunity.title, text, url }),
+    );
+    if (result !== 'shared') return;
+    await completeShare(opportunity.id);
   }
 
   return (
@@ -68,6 +75,7 @@ export function ShareBox({ opportunity }: { opportunity: Opportunity }) {
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => void completeShare(opportunity.id)}
       >
         <Icon name="wa" size={19} /> ابعتها على واتساب
       </a>
@@ -78,6 +86,7 @@ export function ShareBox({ opportunity }: { opportunity: Opportunity }) {
           href={telegramUrl}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => void completeShare(opportunity.id)}
         >
           <Icon name="tg" size={17} /> تيليجرام
         </a>

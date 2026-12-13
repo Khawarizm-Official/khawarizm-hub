@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ActionBar } from '@/features/share';
+import { Suspense } from 'react';
+import { ActionBar, AfterApplyNudge, SharedArrival } from '@/features/share';
 import { getPublicData } from '@/server/content/public-data';
 import { opportunityCategoryPath } from '@/shared/config/categories';
 import { taxonomy } from '@/shared/schema';
@@ -33,6 +34,10 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
     <main id="main">
       <JsonLd data={buildOpportunityBreadcrumb(opportunity)} />
       <JsonLd data={buildOpportunityJsonLd(opportunity)} />
+      <Suspense fallback={null}>
+        <SharedArrival opportunity={opportunity} />
+      </Suspense>
+      <AfterApplyNudge opportunity={opportunity} />
       <section className="container opportunity-detail-page" id="detail">
         <nav className="crumbs t-small" aria-label="مسار الصفحة">
           <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link>

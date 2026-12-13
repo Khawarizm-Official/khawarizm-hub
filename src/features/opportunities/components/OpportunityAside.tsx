@@ -51,6 +51,7 @@ export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) 
                 href={applyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-hub-apply-id={opportunity.id}
               >
                 {soon ? (
                   'صفحة التقديم الرسمية ↗'

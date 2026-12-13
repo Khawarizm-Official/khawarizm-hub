@@ -17,9 +17,13 @@
   align-self: center;
   font: 600 15px/24px var(--font-ui);
 }
-.site-toast__action {
+.site-toast__actions {
   grid-column: 1 / -1;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.site-toast__action {
   min-height: 40px;
 }
 .site-toast__close {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { shareUrl } from '@/shared/lib/share';
 import { useVisitorState } from '@/shared/lib/visitor';
 import { Icon } from '@/shared/ui/Icon';
+import { completeShare } from '../lib/complete-share';
 
 interface CopyLinkButtonProps {
   opportunityId: string;
@@ -74,6 +75,7 @@ export function CopyLinkButton({ opportunityId, onCopied, iconOnly = false }: Co
     }
     setManual(false);
     setCopied(true);
+    void completeShare(opportunityId);
     onCopied?.();
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopied(false), 2500);

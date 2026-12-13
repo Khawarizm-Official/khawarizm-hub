@@ -13,6 +13,7 @@ export interface ToastAction {
 export interface ToastOptions {
   message: string;
   action?: ToastAction;
+  actions?: ToastAction[];
 }
 
 interface ActiveToast extends ToastOptions {
@@ -73,17 +74,24 @@ export function Toast() {
       aria-live="polite"
     >
       <p className="site-toast__message">{toast.message}</p>
-      {toast.action ? (
-        <button
-          type="button"
-          className="btn btn--sm site-toast__action"
-          onClick={() => {
-            toast.action?.onClick();
-            dismissToast();
-          }}
-        >
-          {toast.action.label}
-        </button>
+      {toast.actions?.length || toast.action ? (
+        <div className="site-toast__actions">
+          {(toast.actions?.length ? toast.actions : toast.action ? [toast.action] : []).map(
+            (action, index) => (
+              <button
+                key={`${action.label}-${index}`}
+                type="button"
+                className="btn btn--sm site-toast__action"
+                onClick={() => {
+                  dismissToast();
+                  action.onClick();
+                }}
+              >
+                {action.label}
+              </button>
+            ),
+          )}
+        </div>
       ) : null}
       <button type="button" className="site-toast__close" aria-label="إغلاق" onClick={dismissToast}>
         <Icon name="close" size={19} />

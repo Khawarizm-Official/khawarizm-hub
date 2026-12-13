@@ -12,6 +12,26 @@ export function supportsNativeShare(target?: NativeShareTarget | null): boolean 
   return typeof target?.share === 'function';
 }
 
+/** Whether a native share was cancelled by the visitor. */
+export function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
+  );
+}
+
+/** The outcome of a native share attempt. Only `shared` may count as a successful share. */
+export type NativeShareResult = 'shared' | 'cancelled' | 'failed';
+
+/** Runs a native share action and classifies cancellation separately from other failures. */
+export async function runNativeShare(action: () => Promise<void>): Promise<NativeShareResult> {
+  try {
+    await action();
+    return 'shared';
+  } catch (error) {
+    return isAbortError(error) ? 'cancelled' : 'failed';
+  }
+}
+
 /** Public opportunity link, optionally carrying this device's public sharing id. */
 export function shareUrl(id: string, sid?: string): string {
   const base = `${siteConfig.url}/opportunities/${encodeURIComponent(id)}`;

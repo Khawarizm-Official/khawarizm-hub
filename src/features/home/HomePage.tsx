@@ -1,3 +1,4 @@
+import { ImpactPanel } from '@/features/pulse';
 import { getPublicData } from '@/server/content/public-data';
 import { getLatestVideo } from '@/server/youtube/get-latest-video';
 import { CommunityBand } from './sections/CommunityBand';
@@ -14,6 +15,7 @@ export async function HomePage() {
   return (
     <main id="main">
       <Hero video={video} channelUrl={channelUrl} />
+      <ImpactPanel />
       <HowItWorks />
       <LatestOpportunities opportunities={data.opportunities} />
       <Services />

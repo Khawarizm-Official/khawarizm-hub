@@ -53,6 +53,7 @@ const EMPTY_STATE: VisitorState = {
   prevVisit: 0,
 };
 const listeners = new Set<() => void>();
+let storageListenerInstalled = false;
 
 function notify(): void {
   listeners.forEach((listener) => listener());
@@ -136,6 +137,30 @@ function writeNumber(key: string, value: number): void {
   }
 }
 
+function syncStoredLists(): void {
+  if (!state) return;
+  const shared = readList('kh.shared', memory.shared);
+  const nudged = readList('kh.nudged', memory.nudged);
+  memory.shared = shared;
+  memory.nudged = nudged;
+  state = { ...state, shared, nudged };
+  notify();
+}
+
+function installStorageListener(): void {
+  if (
+    storageListenerInstalled ||
+    typeof window === 'undefined' ||
+    typeof window.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  storageListenerInstalled = true;
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'kh.shared' || event.key === 'kh.nudged') syncStoredLists();
+  });
+}
+
 function loadState(): VisitorState {
   if (typeof window === 'undefined') {
     return {
@@ -182,6 +207,7 @@ function loadState(): VisitorState {
   writeList('kh.nudged', nudged);
   writeNumber('kh.activeAt', activeAt);
   writeNumber('kh.prevVisit', nextPrevVisit);
+  installStorageListener();
 
   return { vid, sid, shared, nudged, activeAt, prevVisit: nextPrevVisit };
 }

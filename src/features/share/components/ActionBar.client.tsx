@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { opportunityCategoryPath } from '@/shared/config/categories';
 import { safeUrl } from '@/shared/lib/format';
-import { shareText, shareUrl, whatsappShareUrl } from '@/shared/lib/share';
+import { runNativeShare, shareText, shareUrl, whatsappShareUrl } from '@/shared/lib/share';
 import { useVisitorState } from '@/shared/lib/visitor';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { completeShare } from '../lib/complete-share';
 import { useNativeShare } from '../lib/use-native-share';
 import { CopyLinkButton } from './CopyLinkButton.client';
 
@@ -24,14 +25,15 @@ export function ActionBar({ opportunity }: { opportunity: Opportunity }) {
 
   async function share() {
     if (canNativeShare) {
-      try {
-        await navigator.share({ title: opportunity.title, text, url });
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) return;
-      }
+      const result = await runNativeShare(() =>
+        navigator.share({ title: opportunity.title, text, url }),
+      );
+      if (result !== 'shared') return;
+      await completeShare(opportunity.id);
       return;
     }
     const whatsapp = whatsappShareUrl(text, url);
+    void completeShare(opportunity.id);
     const opened = window.open(whatsapp, '_blank', 'noopener,noreferrer');
     if (!opened) window.location.assign(whatsapp);
   }
@@ -51,6 +53,7 @@ export function ActionBar({ opportunity }: { opportunity: Opportunity }) {
           href={applyUrl}
           target="_blank"
           rel="noopener noreferrer"
+          data-hub-apply-id={opportunity.id}
         >
           قدّم الآن <span aria-hidden="true">↗</span>
         </a>
