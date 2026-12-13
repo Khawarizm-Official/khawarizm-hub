@@ -1,4 +1,4 @@
-import { PulseStrip } from '@/features/pulse';
+import { PulseStage } from '@/features/pulse';
 import { getPublicData } from '@/server/content/public-data';
 import { getLatestVideo } from '@/server/youtube/get-latest-video';
 import { CategoryTiles } from './sections/CategoryTiles';
@@ -18,7 +18,7 @@ export async function HomePage() {
   return (
     <main id="main">
       <Hero video={video} channelUrl={channelUrl} openCount={openCount} />
-      <PulseStrip opportunities={data.opportunities} />
+      <PulseStage />
       <CategoryTiles opportunities={data.opportunities} />
       <ClosingSoon opportunities={data.opportunities} />
       <LatestOpportunities opportunities={data.opportunities} />

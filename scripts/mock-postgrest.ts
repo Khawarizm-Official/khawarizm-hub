@@ -17,7 +17,7 @@ const COLUMNS: Record<string, string[]> = {
   hub_ai_audit: ['id', 't', 'data'],
   hub_oauth_codes: ['hash', 'expires_at', 'created_at'],
   hub_visitors: ['vid', 'num', 'created_at'],
-  hub_seen: ['kind', 'subject', 'actor', 'created_at'],
+  hub_seen: ['kind', 'subject', 'actor', 'created_at', 'n'],
   hub_counters: ['key', 'n'],
 };
 const PRIMARY_KEYS: Record<string, string[]> = {
@@ -113,18 +113,19 @@ export function createPostgrestMock(
       tables.hub_visitors.push(visitor);
     }
 
-    const seen = tables.hub_seen.find(
-      (row) => row.kind === 'day' && row.subject === day && row.actor === vid,
-    );
-    if (!seen) {
-      tables.hub_seen.push({
-        kind: 'day',
-        subject: day,
-        actor: vid,
-        created_at: new Date().toISOString(),
-      });
-      pulseBump('day:' + day);
-    }
+    const record = (kind: string, subject: string) => {
+      const found = tables.hub_seen.find(
+        (row) => row.kind === kind && row.subject === subject && row.actor === vid,
+      );
+      if (found) return found;
+      const n = pulseBump(kind + ':' + subject);
+      const row = { kind, subject, actor: vid, created_at: new Date().toISOString(), n };
+      tables.hub_seen.push(row);
+      return row;
+    };
+    const rank = Number(record('day', day).n);
+    record('month', day.slice(0, 7));
+    record('year', day.slice(0, 4));
 
     if (Math.random() < 0.01) {
       const cutoff = Date.now() - 40 * 24 * 60 * 60 * 1000;
@@ -140,6 +141,7 @@ export function createPostgrestMock(
       {
         number: Number(visitor.num || 0),
         fresh,
+        rank,
         today: Number(
           tables.hub_counters.find((counter) => counter.key === 'day:' + day)?.n || 0,
         ),

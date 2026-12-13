@@ -49,6 +49,7 @@ const routes: Route[] = [
   { method: 'POST', path: '/api/pulse/open', handler: pulse.postPulseOpen },
   { method: 'GET', path: '/api/pulse/opportunity/:id', handler: pulse.getPulseOpportunity },
   { method: 'GET', path: '/api/pulse/mine', handler: pulse.getPulseMine },
+  { method: 'GET', path: '/api/pulse/stats', handler: pulse.getPulseStats },
   {
     method: 'GET',
     path: '/api/media/opportunity-thumbnails/*',

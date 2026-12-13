@@ -4,6 +4,14 @@ export interface PulseVisitResult {
   number: number;
   fresh: boolean;
   today: number;
+  /** This visitor's place in today's line, when the server knows it. */
+  rank?: number;
+}
+
+export interface PulseStats {
+  today: number;
+  month: number;
+  year: number;
 }
 
 export interface PulseProof {
@@ -76,7 +84,8 @@ export async function sendPulseVisit(vid: string): Promise<PulseVisitResult | nu
   ) {
     return null;
   }
-  return { number: data.number, fresh: data.fresh, today: data.today };
+  const rank = typeof data.rank === 'number' && data.rank > 0 ? data.rank : undefined;
+  return { number: data.number, fresh: data.fresh, today: data.today, rank };
 }
 
 /** Sends one detail-page view event. */
@@ -122,4 +131,16 @@ export async function fetchPulseProof(opportunityId: string): Promise<PulseProof
   if (!data || data.disabled === true) return null;
   if (typeof data.views !== 'number' || typeof data.sharers !== 'number') return null;
   return { views: data.views, sharers: data.sharers };
+}
+
+/** Reads the live anonymous totals. `'off'` = pulse disabled; `null` = try again later. */
+export async function fetchPulseStats(): Promise<PulseStats | 'off' | null> {
+  const data = await getPulse('/api/pulse/stats');
+  if (!data) return null;
+  if (data.disabled === true) return 'off';
+  const { today, month, year } = data;
+  if (typeof today !== 'number' || typeof month !== 'number' || typeof year !== 'number') {
+    return null;
+  }
+  return { today, month, year };
 }

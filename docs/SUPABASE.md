@@ -41,3 +41,9 @@ Region: pick the Vercel function region closest to the Supabase region (e.g. Sup
 3. Edit an opportunity, choose an image, click **قص وتحسين**, then **حفظ**. The drawer shows upload progress and a short upload-session ID; the response must report `storage: "supabase"`.
 4. Publish an item, then reload `/opportunities`: it must show right away (if it only shows after ~5 min, the purge is not working: check the function logs for "cache purge failed").
 5. `curl -sI https://<site>/api/public` twice: second response `x-vercel-cache: HIT` (or STALE).
+
+## Migrations
+
+Run the files in `supabase/migrations/` in name order in the Supabase SQL Editor. All are safe to re-run.
+`20261214000000_pulse_periods.sql` adds the visitor's place in today's line and the monthly/yearly
+totals (they start counting from the day it runs).

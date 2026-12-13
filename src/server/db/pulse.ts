@@ -1,9 +1,11 @@
-import type { DbDriver } from './types';
+import type { DbDriver, Row } from './types';
 
 export interface PulseVisitResult {
   number: number;
   fresh: boolean;
   today: number;
+  /** This visitor's place in today's line; missing until the periods migration runs. */
+  rank?: number;
 }
 
 export interface PulseStore {
@@ -59,34 +61,48 @@ export function createPulseStore(driver: DbDriver, remote: boolean): PulseStore 
       });
     }
 
-    const seen = await driver.select('hub_seen', {
-      eq: { kind: 'day', subject: day, actor: vid },
-      limit: 1,
-    });
-    if (!seen.length) {
+    /* Each period counts a visitor once; the day row also remembers their place in line. */
+    async function firstTime(kind: string, subject: string): Promise<Row | null> {
+      const seen = await driver.select('hub_seen', { eq: { kind, subject, actor: vid }, limit: 1 });
+      return seen[0] || null;
+    }
+    async function record(kind: string, subject: string): Promise<number> {
+      const count = await localBump(kind + ':' + subject);
       await driver.insert('hub_seen', {
-        kind: 'day',
-        subject: day,
+        kind,
+        subject,
         actor: vid,
         created_at: new Date().toISOString(),
+        n: kind === 'day' ? count : null,
       });
-      await localBump('day:' + day);
+      return count;
+    }
+
+    const seenToday = await firstTime('day', day);
+    const rank = seenToday ? finiteNumber(seenToday.n) : await record('day', day);
+    for (const [kind, subject] of [
+      ['month', day.slice(0, 7)],
+      ['year', day.slice(0, 4)],
+    ]) {
+      if (!(await firstTime(kind, subject))) await record(kind, subject);
     }
 
     if (Math.random() < 0.01) {
-      const cutoff = Date.now() - 40 * 24 * 60 * 60 * 1000;
-      const oldRows = await driver.select('hub_seen', { eq: { kind: 'day' } });
-      for (const row of oldRows) {
-        const createdAt = Date.parse(String(row.created_at || ''));
-        if (Number.isFinite(createdAt) && createdAt < cutoff) {
-          await driver.delete('hub_seen', {
-            eq: { kind: 'day', subject: String(row.subject || ''), actor: String(row.actor || '') },
-          });
+      const keepDays: Record<string, number> = { day: 40, month: 62, year: 400 };
+      for (const [kind, days] of Object.entries(keepDays)) {
+        const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+        for (const row of await driver.select('hub_seen', { eq: { kind } })) {
+          const createdAt = Date.parse(String(row.created_at || ''));
+          if (Number.isFinite(createdAt) && createdAt < cutoff) {
+            await driver.delete('hub_seen', {
+              eq: { kind, subject: String(row.subject || ''), actor: String(row.actor || '') },
+            });
+          }
         }
       }
     }
 
-    return { number, fresh, today: await localCounter('day:' + day) };
+    return { number, fresh, today: await localCounter('day:' + day), ...(rank ? { rank } : {}) };
   }
 
   async function localTrack(
@@ -132,7 +148,8 @@ export function createPulseStore(driver: DbDriver, remote: boolean): PulseStore 
         if (number === null || today === null || typeof result.fresh !== 'boolean') {
           throw new Error('invalid_pulse_visit');
         }
-        return { number, fresh: result.fresh, today };
+        const rank = finiteNumber(result.rank);
+        return { number, fresh: result.fresh, today, ...(rank ? { rank } : {}) };
       },
       async track(kind, subject, actor, counter) {
         const result = await driver.rpc('hub_track', {

@@ -498,12 +498,17 @@ const fakeImageResponse = (
     assert.equal(first.j.number, 1);
     assert.equal(first.j.fresh, true);
     assert.equal(first.j.today, 1);
+    assert.equal(first.j.rank, 1);
 
     const repeated = await pulsePost('/pulse/visit', { vid: pulseVisitorA });
     assert.equal(repeated.s, 200);
     assert.equal(repeated.j.number, 1);
     assert.equal(repeated.j.fresh, false);
     assert.equal(repeated.j.today, 1);
+    assert.equal(repeated.j.rank, 1);
+
+    const stats = await call('GET', '/pulse/stats', undefined, { cookie: false });
+    assert.deepEqual(stats.j, { today: 1, month: 1, year: 1 });
 
     const second = await pulsePost('/pulse/visit', { vid: pulseVisitorB });
     assert.equal(second.s, 200);

@@ -15,6 +15,7 @@ import { today } from '@/shared/lib/dates';
 const VISITOR_ID_PATTERN = /^[a-z0-9]{24}$/;
 const SHARE_ID_PATTERN = /^[a-z0-9]{12}$/;
 const BOT_PATTERN = /bot\b|crawler|spider|headlesschrome|lighthouse|facebookexternalhit/i;
+const PUBLIC_LIVE = { 'Cache-Control': 'public, max-age=0, s-maxage=20' };
 const PUBLIC_MINUTE = { 'Cache-Control': 'public, max-age=0, s-maxage=60' };
 
 let warnedUnavailable = false;
@@ -153,6 +154,22 @@ export async function getPulseOpportunity({ params }: ApiContext): Promise<Respo
       { views: counts['view:' + id] || 0, sharers: counts['share:' + id] || 0 },
       PUBLIC_MINUTE,
     );
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    warnUnavailableOnce();
+    return disabledResponse();
+  }
+}
+
+/** GET /api/pulse/stats: anonymous totals for today, this month and this year. */
+export async function getPulseStats(): Promise<Response> {
+  if (!isAvailable()) return disabledResponse();
+  const day = today();
+  const keys = ['day:' + day, 'month:' + day.slice(0, 7), 'year:' + day.slice(0, 4)];
+  try {
+    const counts = await db.pulse.counts(keys);
+    const [todayCount, month, year] = keys.map((key) => counts[key] || 0);
+    return jsonResponse(200, { today: todayCount, month, year }, PUBLIC_LIVE);
   } catch (error) {
     if (error instanceof ApiError) throw error;
     warnUnavailableOnce();
