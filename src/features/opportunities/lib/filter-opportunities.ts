@@ -9,9 +9,17 @@ export interface OpportunityFilters {
   status: string;
   country: string;
   q: string;
+  /** `true` when the list should show only items published since the visitor's last visit. */
+  new: boolean;
 }
 
-export const EMPTY_FILTERS: OpportunityFilters = { type: ALL, status: ALL, country: ALL, q: '' };
+export const EMPTY_FILTERS: OpportunityFilters = {
+  type: ALL,
+  status: ALL,
+  country: ALL,
+  q: '',
+  new: false,
+};
 
 /** Lowercase + Arabic normalization, so "أعمال تطوعية" and "اعمال تطوعيه" match. */
 export function normalizeSearchText(value: string): string {
@@ -76,9 +84,11 @@ export function applyQueryFilters(search: string, current: OpportunityFilters): 
   const status = params.get('status');
   const country = params.get('country');
   const q = params.get('q');
+  const isNew = params.get('new') === '1';
   if (type && type in taxonomy.types) next.type = type;
   if (status && status in taxonomy.statuses) next.status = status;
   if (country && country in taxonomy.countries) next.country = country;
   if (q) next.q = q.trim();
+  next.new = isNew;
   return next;
 }

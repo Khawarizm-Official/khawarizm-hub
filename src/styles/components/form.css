@@ -38,3 +38,8 @@
   outline: 0;
   color: var(--ink);
 }
+.search:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: 8px;
+  border-radius: 14px;
+}

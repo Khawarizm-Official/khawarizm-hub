@@ -115,6 +115,15 @@ ok('deep links accept volunteering and ignore unknown values', () => {
   assert.equal(applyQueryFilters('?type=volunteering', EMPTY_FILTERS).type, 'volunteering');
   assert.equal(applyQueryFilters('?type=zzz', EMPTY_FILTERS).type, ALL);
   assert.equal(applyQueryFilters('?q=%D8%AA%D8%B7%D9%88%D8%B9', EMPTY_FILTERS).q, 'تطوع');
+  assert.equal(applyQueryFilters('?new=1', EMPTY_FILTERS).new, true);
+});
+
+ok('search accepts a trailing space while the user types', () => {
+  const turkeyGrant = base({ title: 'منحة تركيا', org: 'جهة تركيا' });
+  assert.equal(
+    filterOpportunities([turkeyGrant], { ...EMPTY_FILTERS, q: 'منحة تركيا ' }).length,
+    1,
+  );
 });
 
 console.log(`all ${n} passed`);

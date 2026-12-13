@@ -18,12 +18,9 @@ export function fmtDate(date: string | undefined | null): string {
     : date || '';
 }
 
-/** Today as `YYYY-MM-DD` in the server's local time zone. */
+/** Today as `YYYY-MM-DD` in Cairo, independent of the server's time zone. */
 export function today(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 }
 
 type DeadlineFields = {

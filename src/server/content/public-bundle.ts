@@ -1,5 +1,5 @@
 import type { RawPublicBundle, StoredItem } from '@/server/db/types';
-import { effectiveStatus } from '@/shared/lib/dates';
+import { effectiveStatus, today } from '@/shared/lib/dates';
 import { byDate, byOrder, rank } from '@/shared/lib/sort';
 import { isThumbnailKey } from '@/shared/lib/thumbnails';
 import type {
@@ -55,11 +55,11 @@ function buildCore(raw: RawPublicBundle | null | undefined, options: BundleOptio
   };
 }
 
-/** Bundle for `GET /api/public`. "Today" is the UTC date, as the API always did. */
+/** Bundle for `GET /api/public`. "Today" is the current date in Cairo. */
 export function buildApiBundle(raw: RawPublicBundle | null | undefined): PublicApiBundle {
   const core = buildCore(raw, {
     opportunityOrder: 'newest',
-    today: new Date().toISOString().slice(0, 10),
+    today: today(),
   });
   return {
     settings: { links: core.links, announcement: core.announcement },

@@ -1,12 +1,14 @@
 import { getPublicData } from '@/server/content/public-data';
 import { CategoryNav } from '../components/CategoryNav';
 import { OpportunityList } from '../components/OpportunityList.client';
+import { TypeRedirect } from '../components/TypeRedirect.client';
 
 /** /opportunities: every published opportunity with search and filters. */
 export async function OpportunitiesPage() {
   const data = await getPublicData();
   return (
     <main id="main">
+      <TypeRedirect />
       <section className="container section" style={{ paddingTop: 52 }}>
         <p className="t-eyebrow">الفرص</p>
         <h1 className="t-h3">

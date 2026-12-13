@@ -8,6 +8,11 @@ export function safeUrl(url: string | undefined | null): string {
   return SAFE_URL_PATTERN.test(value) ? value : '#';
 }
 
+/** Whether a configured outbound link has a real destination. */
+export function hasLink(url: string | undefined | null): boolean {
+  return !!url && url !== '#';
+}
+
 /** Values in `[brackets]` are placeholders and get a dashed style. */
 export function isPlaceholder(text: unknown): boolean {
   return /^\[/.test(String(text ?? ''));

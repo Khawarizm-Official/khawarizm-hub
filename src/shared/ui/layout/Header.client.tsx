@@ -3,8 +3,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { navItems } from '@/shared/config/nav';
 import { siteConfig } from '@/shared/config/site';
+import { hasLink } from '@/shared/lib/format';
 import type { LinkSettings } from '@/shared/types/domain';
 import { Icon } from '../Icon';
 
@@ -19,11 +21,41 @@ function isActivePath(pathname: string, href: string): boolean {
 /** Site header: logo, main navigation, official-site button and the mobile burger menu. */
 export function Header({ links = {} }: HeaderProps) {
   const pathname = usePathname() || '/';
-  const official = links.official || '#';
+  const official = links.official || '';
+  const menuToggle = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (menuToggle.current) menuToggle.current.checked = false;
+  }, [pathname]);
+
+  useEffect(() => {
+    const closeMenu = () => {
+      if (menuToggle.current) menuToggle.current.checked = false;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+    const menu = document.querySelector('.mmenu');
+    const onMenuClick = (event: Event) => {
+      if ((event.target as Element).closest('a')) closeMenu();
+    };
+    menu?.addEventListener('click', onMenuClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      menu?.removeEventListener('click', onMenuClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   return (
     <header className="site-header">
-      <input type="checkbox" id="menu-toggle" className="menu-toggle" aria-label="فتح القائمة" />
+      <input
+        ref={menuToggle}
+        type="checkbox"
+        id="menu-toggle"
+        className="menu-toggle"
+        aria-label="فتح القائمة"
+      />
       <div className="container site-header__bar">
         <Link className="brand" href="/">
           <Image
@@ -47,9 +79,11 @@ export function Header({ links = {} }: HeaderProps) {
             </Link>
           ))}
         </nav>
-        <a className="btn btn--light btn--sm nav-cta sketch" href={official}>
-          الموقع الرسمي ↗
-        </a>
+        {hasLink(official) ? (
+          <a className="btn btn--light btn--sm nav-cta sketch" href={official}>
+            الموقع الرسمي ↗
+          </a>
+        ) : null}
         <label className="burger sketch" htmlFor="menu-toggle">
           <Icon name="menu" size={26} />
           <span className="visually-hidden">القائمة</span>
@@ -63,9 +97,11 @@ export function Header({ links = {} }: HeaderProps) {
             {item.label}
           </Link>
         ))}
-        <a className="btn btn--block sketch" href={official}>
-          الموقع الرسمي ↗
-        </a>
+        {hasLink(official) ? (
+          <a className="btn btn--block sketch" href={official}>
+            الموقع الرسمي ↗
+          </a>
+        ) : null}
       </div>
     </header>
   );

@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { opportunityCategoryPath } from '@/shared/config/categories';
 import { safeUrl } from '@/shared/lib/format';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
@@ -10,26 +12,60 @@ export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) 
     opportunity.sourceVideoUrl && opportunity.sourceVideoUrl !== '#'
       ? safeUrl(opportunity.sourceVideoUrl)
       : '';
+  const ended = opportunity.status === 'ended';
+  const soon = opportunity.status === 'soon';
 
   return (
     <aside className="detail__aside" aria-label="روابط التقديم">
       <div className="card sketch detail__apply-card">
         <p className="t-eyebrow">التقديم</p>
-        <h2 className="t-h4">سجّل من الموقع الرسمي</h2>
-        <p className="t-small muted">الطلب النهائي بيتسجل على موقع الجهة الرسمي.</p>
-        {applyUrl ? (
-          <a
-            className="btn btn--block sketch mt-2"
-            href={applyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            قدّم الآن <span aria-hidden="true">↗</span>
-          </a>
+        {ended ? (
+          <>
+            <h2 className="t-h4">التقديم خلص</h2>
+            <p className="t-small muted">الفرصة دي اتقفلت. شوف فرص مفتوحة زيها.</p>
+            <Link
+              className="btn btn--block sketch mt-2"
+              href={`${opportunityCategoryPath(opportunity.type)}?status=open`}
+            >
+              شوف فرص مفتوحة
+            </Link>
+            {applyUrl ? (
+              <a
+                className="btn btn--block btn--light sketch mt-2"
+                href={applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                صفحة الجهة الرسمية ↗
+              </a>
+            ) : null}
+          </>
         ) : (
-          <p className="detail__apply-missing">رابط التقديم الرسمي غير متاح حاليًا.</p>
+          <>
+            <h2 className="t-h4">سجّل من الموقع الرسمي</h2>
+            <p className="t-small muted">الطلب النهائي بيتسجل على موقع الجهة الرسمي.</p>
+            {applyUrl ? (
+              <a
+                className="btn btn--block sketch mt-2"
+                href={applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {soon ? (
+                  'صفحة التقديم الرسمية ↗'
+                ) : (
+                  <>
+                    قدّم الآن <span aria-hidden="true">↗</span>
+                  </>
+                )}
+              </a>
+            ) : (
+              <p className="detail__apply-missing">رابط التقديم الرسمي غير متاح حاليًا.</p>
+            )}
+            {soon ? <small className="hand-note center">التقديم لسه مفتحش</small> : null}
+          </>
         )}
-        <small className="hand-note center">التقديم بيتم عند الجهة نفسها</small>
+        {!ended ? <small className="hand-note center">التقديم بيتم عند الجهة نفسها</small> : null}
       </div>
 
       {sourceVideoUrl ? (

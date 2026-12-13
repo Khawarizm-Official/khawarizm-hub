@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, type CSSProperties } from 'react';
-import { categoryColorVars } from '@/shared/config/category-colors';
-import { labelsOf, taxonomy } from '@/shared/schema';
+import { useMemo } from 'react';
+import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 import {
@@ -15,10 +14,9 @@ import {
 import { useQueryFilters } from '../lib/use-query-filters';
 import { OpportunityCard } from './OpportunityCard';
 
-type FilterKey = Exclude<keyof OpportunityFilters, 'q'>;
+type FilterKey = Exclude<keyof OpportunityFilters, 'q' | 'new'>;
 
 const FILTER_GROUPS: { key: FilterKey; label: string; options: Record<string, string> }[] = [
-  { key: 'type', label: 'النوع', options: labelsOf(taxonomy.types) },
   { key: 'status', label: 'الحالة', options: taxonomy.statuses },
   { key: 'country', label: 'الدولة', options: taxonomy.countries },
 ];
@@ -47,9 +45,13 @@ export function OpportunityList({
     () => ({ ...EMPTY_FILTERS, type: initialType || ALL }),
     [initialType],
   );
-  const { filters: state, setFilters, resetFilters } = useQueryFilters(initialFilters, lockType);
+  const {
+    filters: state,
+    setFilters,
+    resetFilters,
+  } = useQueryFilters(initialFilters, lockType, filters);
   // A category page keeps its own category: switching happens through the category links above.
-  const groups = lockType ? FILTER_GROUPS.filter((group) => group.key !== 'type') : FILTER_GROUPS;
+  const groups = FILTER_GROUPS;
   const list = useMemo(
     () => filterOpportunities(opportunities, state, limit),
     [opportunities, state, limit],
@@ -67,7 +69,7 @@ export function OpportunityList({
                 type="search"
                 placeholder="ابحث باسم الفرصة أو الجهة أو نوعها..."
                 value={state.q}
-                onChange={(event) => setFilters((s) => ({ ...s, q: event.target.value.trim() }))}
+                onChange={(event) => setFilters((s) => ({ ...s, q: event.target.value }))}
               />
             </label>
           </div>
@@ -90,18 +92,7 @@ export function OpportunityList({
                             checked={state[group.key] === value}
                             onChange={() => setFilters((s) => ({ ...s, [group.key]: value }))}
                           />
-                          <label
-                            className={
-                              'chip' +
-                              (group.key === 'type' && value !== ALL ? ' category-filter' : '')
-                            }
-                            style={
-                              group.key === 'type' && value !== ALL
-                                ? (categoryColorVars(value as Parameters<typeof categoryColorVars>[0]) as CSSProperties)
-                                : undefined
-                            }
-                            htmlFor={id}
-                          >
+                          <label className="chip" htmlFor={id}>
                             {text}
                           </label>
                         </span>

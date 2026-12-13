@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { cssVars } from '@/shared/lib/css-vars';
+import { hasLink } from '@/shared/lib/format';
 import type { YoutubeVideo } from '@/shared/types/domain';
 import { YouTubeCard } from '@/features/youtube';
 
@@ -24,9 +25,11 @@ export function Hero({ video, channelUrl }: HeroProps) {
           <Link className="btn sketch" href="/opportunities">
             شوف أحدث الفرص
           </Link>
-          <a className="btn btn--light sketch" href={channelUrl}>
-            تابع القناة ↗
-          </a>
+          {hasLink(channelUrl) ? (
+            <a className="btn btn--light sketch" href={channelUrl}>
+              تابع القناة ↗
+            </a>
+          ) : null}
         </div>
       </div>
       <div className="hero__media">
