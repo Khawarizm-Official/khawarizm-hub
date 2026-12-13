@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { arabicNumber, pluralAr } from '@/shared/lib/format';
+import { pluralAr } from '@/shared/lib/format';
 import { useVisitorState } from '@/shared/lib/visitor';
 import type { Opportunity } from '@/shared/types/domain';
-import { Icon, type IconName } from '@/shared/ui/Icon';
+import { Icon } from '@/shared/ui/Icon';
+import type { IconName } from '@/shared/icons';
 import { pulseConfig } from '@/shared/config/pulse';
+import { AnimatedNumber } from './AnimatedNumber.client';
+import { ImpactPanel } from './ImpactPanel.client';
 import { OPEN_OPPORTUNITY_FORMS, countNewOpportunities } from './pulse-model';
 import { usePulseVisit } from './lib/visit-store';
 
@@ -18,10 +21,9 @@ interface PulseCell {
   number: number;
   label: string;
   href?: string;
-  note?: string;
 }
 
-/** The anonymous visitor pulse shown directly below the home-page hero. */
+/** The anonymous visitor pulse and this device's sharing impact in one compact card. */
 export function PulseStrip({ opportunities }: PulseStripProps) {
   const visit = usePulseVisit();
   const visitor = useVisitorState();
@@ -34,7 +36,6 @@ export function PulseStrip({ opportunities }: PulseStripProps) {
       icon: 'users',
       number: visit.number,
       label: 'رقمك في خوارزم',
-      note: visit.fresh ? 'أهلًا! دي أول زيارة ليك' : undefined,
     });
   }
   if (visit && visit.today >= pulseConfig.minToday) {
@@ -55,37 +56,43 @@ export function PulseStrip({ opportunities }: PulseStripProps) {
   }
 
   return (
-    <section className="card sketch container pulse-strip" aria-labelledby="pulse-strip-title">
-      <div className="pulse-strip__head">
-        <div>
-          <p className="t-eyebrow">نبض خوارزم</p>
-          <h2 className="t-h4" id="pulse-strip-title">
-            عدّ مجهول من غير حسابات ولا بيانات شخصية
-          </h2>
+    <section className="pulse-overview-wrap" aria-labelledby="pulse-strip-title">
+      <div className="card sketch pulse-overview">
+        <div className="pulse-overview__head">
+          <div>
+            <p className="t-eyebrow">نبض خوارزم</p>
+            <h2 className="t-h4" id="pulse-strip-title">
+              عدّ مجهول من غير حسابات ولا بيانات شخصية
+            </h2>
+          </div>
+          {visit?.fresh ? <p className="hand-note">أهلًا! دي أول زيارة ليك</p> : null}
         </div>
-        {visit?.fresh ? <p className="hand-note">أهلًا! دي أول زيارة ليك</p> : null}
-      </div>
-      <div className="pulse-strip__grid">
-        {cells.map((cell) => {
-          const content = (
-            <>
-              <span className="icon-tile icon-tile--sm sketch" aria-hidden="true">
-                <Icon name={cell.icon} size={23} />
-              </span>
-              <span className="pulse-strip__number">{arabicNumber(cell.number)}</span>
-              <span className="t-small muted">{cell.label}</span>
-            </>
-          );
-          return cell.href ? (
-            <Link className="pulse-strip__cell" href={cell.href} key={cell.label}>
-              {content}
-            </Link>
-          ) : (
-            <div className="pulse-strip__cell" key={cell.label}>
-              {content}
-            </div>
-          );
-        })}
+        <div className="pulse-overview__metrics">
+          {cells.map((cell) => {
+            const content = (
+              <>
+                <span className="icon-tile icon-tile--sm sketch" aria-hidden="true">
+                  <Icon name={cell.icon} size={23} />
+                </span>
+                <AnimatedNumber
+                  className="pulse-overview__number"
+                  value={cell.number}
+                />
+                <span className="t-small muted">{cell.label}</span>
+              </>
+            );
+            return cell.href ? (
+              <Link className="pulse-overview__metric" href={cell.href} key={cell.label}>
+                {content}
+              </Link>
+            ) : (
+              <div className="pulse-overview__metric" key={cell.label}>
+                {content}
+              </div>
+            );
+          })}
+        </div>
+        <ImpactPanel />
       </div>
     </section>
   );

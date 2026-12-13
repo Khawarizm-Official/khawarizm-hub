@@ -1,17 +1,14 @@
 import Link from 'next/link';
 import { cssVars } from '@/shared/lib/css-vars';
 import { hasLink } from '@/shared/lib/format';
-import type { YoutubeVideo } from '@/shared/types/domain';
-import { YouTubeCard } from '@/features/youtube';
 
 interface HeroProps {
-  video: YoutubeVideo | null;
   channelUrl: string;
 }
 
-export function Hero({ video, channelUrl }: HeroProps) {
+export function Hero({ channelUrl }: HeroProps) {
   return (
-    <section className="container hero split">
+    <section className="container hero hero--intro">
       <div className="stack" style={cssVars({ '--stack': '20px' })}>
         <span className="chip bg-yellow">Khawarizm Hub · مجتمع خوارزم</span>
         <h1 className="t-h2">
@@ -31,10 +28,6 @@ export function Hero({ video, channelUrl }: HeroProps) {
             </a>
           ) : null}
         </div>
-      </div>
-      <div className="hero__media">
-        <p className="hand-note">آخر فيديو نزل على القناة ↙</p>
-        <YouTubeCard video={video} channelUrl={channelUrl} />
       </div>
     </section>
   );

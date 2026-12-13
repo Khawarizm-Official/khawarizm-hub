@@ -6,7 +6,7 @@ import { useVisitorState } from '@/shared/lib/visitor';
 import { OPEN_FORMS, OPPORTUNITY_FORMS, impactLevel } from './impact-model';
 import { fetchPulseOpens } from './lib/pulse-client';
 
-/** The visitor's real sharing impact on the home page. */
+/** This device's real sharing impact, embedded in the pulse overview card. */
 export function ImpactPanel() {
   const visitor = useVisitorState();
   const [opens, setOpens] = useState<number | null>(null);
@@ -28,12 +28,12 @@ export function ImpactPanel() {
   if (opens === 0) {
     if (sharedCount === 0) return null;
     return (
-      <section className="card sketch container impact-panel" aria-labelledby="impact-panel-title">
+      <section className="pulse-overview__impact" aria-labelledby="impact-panel-title">
         <div>
           <p className="t-eyebrow">أثرك</p>
-          <h2 className="t-h4" id="impact-panel-title">
+          <h3 className="t-h4" id="impact-panel-title">
             لسه في أول رابط
-          </h2>
+          </h3>
         </div>
         <p className="t-small">
           بعت {pluralAr(sharedCount, OPPORTUNITY_FORMS)} لحد دلوقتي. أول ما حد يفتح رابطك هتشوف هنا.
@@ -56,14 +56,18 @@ export function ImpactPanel() {
     : null;
 
   return (
-    <section className="card sketch container impact-panel" aria-labelledby="impact-panel-title">
-      <div>
-        <p className="t-eyebrow">أثرك</p>
-        <h2 className="t-h3" id="impact-panel-title">
-          {level.title}
-        </h2>
+    <section className="pulse-overview__impact" aria-labelledby="impact-panel-title">
+      <div className="pulse-overview__impact-head">
+        <div>
+          <p className="t-eyebrow">أثرك</p>
+          <h3 className="t-h4" id="impact-panel-title">
+            {level.title}
+          </h3>
+        </div>
+        <p className="t-small">
+          {pluralAr(opens, OPEN_FORMS)}. في ناس وصلت لفرص عن طريقك.
+        </p>
       </div>
-      <p className="t-small">{pluralAr(opens, OPEN_FORMS)}. في ناس وصلت لفرص عن طريقك.</p>
       {level.remaining !== undefined && level.nextTitle && level.nextThreshold ? (
         <div className="impact-panel__progress-wrap">
           <p className="t-small">
