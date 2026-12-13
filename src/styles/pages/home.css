@@ -130,18 +130,250 @@
   justify-content: center;
   margin-bottom: 12px;
 }
-.band {
-  padding: 44px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 32px;
-}
-.band__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 .section-head {
   margin-bottom: 34px;
+}
+.section-head {
+  align-items: flex-end;
+}
+.section-head.center {
+  text-align: center;
+}
+/* Closing soon: a warm panel so urgency is visible at a glance. */
+.urgent {
+  padding: 30px 28px;
+  border: var(--bw) dashed #f43f5e;
+  border-radius: 24px;
+  background: var(--c-coral);
+}
+.urgent .section-head {
+  margin-bottom: 24px;
+}
+.urgent__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9f1239;
+}
+.urgent mark {
+  background: var(--gold-soft);
+  color: var(--ink);
+  padding: 0 8px;
+  border-radius: 6px;
+}
+/* Three stations on one route. */
+.route {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.route::before {
+  content: '';
+  position: absolute;
+  top: 62px;
+  inset-inline: 16%;
+  border-top: 4px dashed var(--blue);
+}
+.route__stop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.route__stop p {
+  max-width: 280px;
+}
+.route__art {
+  --r: 50%;
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  margin-bottom: 12px;
+}
+.route__num {
+  position: absolute;
+  top: -6px;
+  inset-inline-start: -6px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold);
+  font: 800 19px/1 var(--font-display);
+}
+/* Learning bento. */
+.bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: var(--gap);
+}
+.bento__code {
+  --fill: var(--ink);
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 30px;
+  color: var(--white);
+}
+.bento__code::before {
+  box-shadow: -7px 7px 0 var(--gold);
+}
+.bento__code .btn {
+  margin-top: auto;
+}
+.code-window {
+  align-self: stretch;
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  border: 2px solid var(--night-line);
+  border-radius: 14px;
+  background: #07152f;
+  text-align: left;
+}
+.code-window pre {
+  margin: 8px 0 0;
+  overflow-x: auto;
+  font: 500 14px/26px var(--font-mono);
+  color: var(--night-text);
+}
+.code-window em {
+  color: #ff8fa3;
+  font-style: normal;
+}
+.code-window b {
+  color: #7cc4ff;
+}
+.code-window q {
+  color: var(--gold-soft);
+  quotes: '"' '"';
+}
+.code-window__dots {
+  display: flex;
+  gap: 6px;
+}
+.code-window__dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f43f5e;
+}
+.code-window__dots i:nth-child(2) {
+  background: var(--gold);
+}
+.code-window__dots i:nth-child(3) {
+  background: #16a34a;
+}
+.bento__courses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 26px;
+}
+.mini-path {
+  align-self: stretch;
+  margin-block: 4px 10px;
+  padding-inline-start: 8px;
+}
+.mini-path li {
+  position: relative;
+  padding-block: 4px;
+  padding-inline-start: 26px;
+  border-inline-start: 3px solid var(--ink);
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.mini-path li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  inset-inline-start: -10px;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--white);
+}
+.mini-path li[data-done='true']::before {
+  background: #16a34a;
+}
+.bento__soon {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 26px;
+}
+/* Closing invitation. */
+.join {
+  --fill: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 44px;
+  color: var(--white);
+}
+.join::before {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1.3px, transparent 1.3px);
+  background-size: 18px 18px;
+}
+.join__copy h2 {
+  color: var(--gold);
+}
+.join__copy p {
+  max-width: 520px;
+  color: var(--night-text);
+}
+.join__channels {
+  display: grid;
+  gap: 16px;
+  min-width: 250px;
+}
+.join__channel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.join__channel span {
+  display: grid;
+}
+.join__channel b {
+  font: 700 var(--fs-btn)/var(--lh-btn) var(--font-ui);
+}
+.join__channel small {
+  font: 400 var(--fs-label)/var(--lh-label) var(--font-body);
+}
+@media (max-width: 820px) {
+  .route,
+  .bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .route::before {
+    display: none;
+  }
+  .route {
+    gap: 34px;
+  }
+  .bento__code {
+    grid-row: auto;
+    padding: 22px;
+  }
+  .join {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 28px 22px;
+  }
+  .urgent {
+    padding: 22px 16px;
+  }
 }

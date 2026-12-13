@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { OpportunityList } from '@/features/opportunities';
 import type { Opportunity } from '@/shared/types/domain';
+import { Icon } from '@/shared/ui/Icon';
 
 const CLOSING_COUNT = 3;
 const CLOSING_WINDOW_DAYS = 7;
@@ -27,19 +28,24 @@ export function ClosingSoon({ opportunities }: { opportunities: Opportunity[] })
   if (!closing.length) return null;
 
   return (
-    <section className="container section--tight">
-      <div className="cluster between section-head" style={{ alignItems: 'flex-end' }}>
-        <div>
-          <p className="t-eyebrow">فرص سريعة</p>
-          <h2 className="t-h3">
-            بتقفل <mark>قريب</mark>
-          </h2>
+    <section className="container section--tight" aria-labelledby="closing-title">
+      <div className="urgent">
+        <div className="cluster between section-head">
+          <div>
+            <p className="t-eyebrow urgent__eyebrow">
+              <Icon name="clock" size={18} stroke={2.4} />
+              الحق قدّم
+            </p>
+            <h2 className="t-h3" id="closing-title">
+              بتقفل <mark>خلال أسبوع</mark>
+            </h2>
+          </div>
+          <Link className="btn btn--light sketch" href="/opportunities?status=open">
+            كل الفرص المفتوحة ←
+          </Link>
         </div>
-        <Link className="btn sketch" href="/opportunities?status=open">
-          كل الفرص المفتوحة ←
-        </Link>
+        <OpportunityList opportunities={closing} />
       </div>
-      <OpportunityList opportunities={closing} />
     </section>
   );
 }

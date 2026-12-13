@@ -7,7 +7,12 @@ const LATEST_COUNT = 3;
 
 export function LatestOpportunities({ opportunities }: { opportunities: Opportunity[] }) {
   const active = opportunities.filter((opportunity) => opportunity.status !== 'ended');
-  const visible = active.length ? active : opportunities;
+  // Anything already shown under "closing soon" is not repeated while others exist.
+  const fresh = active.filter(
+    (opportunity) =>
+      !(opportunity.status === 'open' && opportunity.daysLeft !== undefined && opportunity.daysLeft <= 7),
+  );
+  const visible = fresh.length >= LATEST_COUNT ? fresh : active.length ? active : opportunities;
 
   return (
     <section className="container section--tight">

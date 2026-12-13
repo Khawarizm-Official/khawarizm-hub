@@ -23,7 +23,6 @@
     display: block;
   }
   .split,
-  .band,
   .steps,
   .site-footer__top {
     flex-direction: column;
