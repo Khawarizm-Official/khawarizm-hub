@@ -159,6 +159,7 @@ function overview(data: PreviewMemory) {
     storage: 'demo',
     youtubeChannelInEnv: false,
     collections: {} as Record<string, unknown>,
+    pulse: null,
     ai: {
       enabled: !!data.settings.ai.enabled,
       tokens: data.tokens.length,

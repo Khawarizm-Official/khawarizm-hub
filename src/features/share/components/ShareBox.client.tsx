@@ -1,5 +1,6 @@
 'use client';
 
+import { OpportunityProof } from '@/features/pulse';
 import { daysLeft } from '@/shared/lib/dates';
 import { pluralAr } from '@/shared/lib/format';
 import {
@@ -65,6 +66,7 @@ export function ShareBox({ opportunity }: { opportunity: Opportunity }) {
         </h2>
       </div>
       <p className="t-small">{TYPE_LINES[opportunity.type]}</p>
+      <OpportunityProof opportunityId={opportunity.id} />
       {closing ? (
         <p className="t-bold">
           {pluralAr(remaining, DAYS_LEFT_FORMS)} — لو حد محتاجها، دلوقتي وقتها.

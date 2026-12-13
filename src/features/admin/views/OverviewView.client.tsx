@@ -115,6 +115,24 @@ export function OverviewView() {
         )}
       </section>
 
+      {overview.pulse ? (
+        <section className="panel sketch pulse-summary" aria-labelledby="pulse-summary-title">
+          <h2 className="t-h4" id="pulse-summary-title">
+            النبض
+          </h2>
+          <div className="pulse-summary__stats">
+            <div>
+              <b>{overview.pulse.visitors}</b>
+              <span>إجمالي الزوار</span>
+            </div>
+            <div>
+              <b>{overview.pulse.today}</b>
+              <span>زوار النهارده</span>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <div className="grid grid--3">
         {collectionNames.map((name) => {
           const definition = collections[name];

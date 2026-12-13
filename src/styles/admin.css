@@ -251,6 +251,21 @@
 .panel h2 {
   margin-bottom: 16px;
 }
+.pulse-summary__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.pulse-summary__stats > div {
+  display: grid;
+  gap: 4px;
+}
+.pulse-summary__stats b {
+  font: 800 30px/38px var(--font-display);
+}
+.pulse-summary__stats span {
+  color: var(--ink-soft);
+}
 .scrim {
   position: fixed;
   inset: 0;

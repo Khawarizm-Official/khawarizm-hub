@@ -12,6 +12,7 @@ import * as oauth from './routes/oauth';
 import { postSuggestion } from './routes/suggestions';
 import { getLatestVideoRoute, getPublic } from './routes/public';
 import { getOpportunityThumbnail, uploadOpportunityThumbnail } from './routes/media';
+import * as pulse from './routes/pulse';
 
 /* The whole API in one table. `*` as a method matches any method; a trailing `/*` in a path
    matches any remaining segments. Routes are tried in order, so specific ones come first.
@@ -43,6 +44,11 @@ const routes: Route[] = [
   { method: 'POST', path: '/api/oauth/token', handler: oauth.postToken },
   { method: 'OPTIONS', path: '/api/oauth/*', handler: oauth.oauthPreflight },
   { method: 'GET', path: '/api/public', handler: getPublic },
+  { method: 'POST', path: '/api/pulse/visit', handler: pulse.postPulseVisit },
+  { method: 'POST', path: '/api/pulse/event', handler: pulse.postPulseEvent },
+  { method: 'POST', path: '/api/pulse/open', handler: pulse.postPulseOpen },
+  { method: 'GET', path: '/api/pulse/opportunity/:id', handler: pulse.getPulseOpportunity },
+  { method: 'GET', path: '/api/pulse/mine', handler: pulse.getPulseMine },
   {
     method: 'GET',
     path: '/api/media/opportunity-thumbnails/*',

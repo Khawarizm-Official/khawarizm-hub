@@ -1,4 +1,49 @@
 /* Visitor pulse and sharing-impact surfaces. */
+.pulse-strip {
+  display: grid;
+  gap: 18px;
+  margin-block: 24px;
+  padding: 24px;
+  min-height: 150px;
+}
+.pulse-strip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.pulse-strip__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+}
+.pulse-strip__cell {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'icon number'
+    'icon label';
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.pulse-strip__cell .icon-tile {
+  grid-area: icon;
+}
+.pulse-strip__number {
+  grid-area: number;
+  font: 800 32px/40px var(--font-display);
+}
+.pulse-strip__cell .t-small {
+  grid-area: label;
+}
+.pulse-proof {
+  margin: 0;
+  color: var(--ink-soft);
+}
 .impact-panel {
   display: grid;
   gap: 14px;
@@ -21,4 +66,10 @@
   inline-size: var(--impact-progress, 0%);
   block-size: 100%;
   background: var(--c-green);
+}
+
+@media (max-width: 820px) {
+  .pulse-strip__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
