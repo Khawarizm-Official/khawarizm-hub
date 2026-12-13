@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
+import { CopyLinkButton } from '@/features/share';
 import { categoryColorVars } from '@/shared/config/category-colors';
 import { formatDeadline } from '@/shared/lib/dates';
 import { isPlaceholder } from '@/shared/lib/format';
@@ -54,6 +55,7 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
       <div className="opp-hero__body">
         <div className="cluster opp-hero__topline">
           {status ? <span className={'chip chip--sm' + statusClass}>{status}</span> : null}
+          <CopyLinkButton opportunityId={opportunity.id} />
         </div>
         <h1 className="t-h3 opp-hero__title">{opportunity.title}</h1>
         {opportunity.org ? (

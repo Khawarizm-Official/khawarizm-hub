@@ -270,6 +270,10 @@
   background: var(--white);
 }
 .opp-hero__topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
 }
 .opp-hero__title {

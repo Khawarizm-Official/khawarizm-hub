@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ActionBar } from '@/features/share';
 import { getPublicData } from '@/server/content/public-data';
 import { opportunityCategoryPath } from '@/shared/config/categories';
 import { taxonomy } from '@/shared/schema';
@@ -65,6 +66,7 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
             </div>
           </div>
         ) : null}
+        <ActionBar opportunity={opportunity} />
       </section>
     </main>
   );

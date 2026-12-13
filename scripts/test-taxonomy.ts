@@ -15,6 +15,14 @@ import {
   opportunityHeroImage,
 } from '@/features/opportunities/lib/opportunity-images';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
+import {
+  shareText,
+  shareUrl,
+  supportsNativeShare,
+  telegramShareUrl,
+  whatsappShareUrl,
+} from '@/shared/lib/share';
+import { getVisitorState, isShareId, isVisitorId, markVisitorShared } from '@/shared/lib/visitor';
 import type { Opportunity } from '@/shared/types/domain';
 
 const base = (patch: Partial<Opportunity>): Opportunity => ({
@@ -139,6 +147,87 @@ ok('square gallery images stay in the gallery instead of becoming the cover', ()
   });
   assert.equal(opportunityHeroImage(mixed), 'opportunities/wide.webp');
   assert.deepEqual(opportunityDetailImages(mixed), ['opportunities/square-sq.webp']);
+});
+
+ok('share URL keeps the opportunity id and optional public sharing id', () => {
+  assert.equal(shareUrl('opp-123'), 'https://khawarizmhub.vercel.app/opportunities/opp-123');
+  assert.equal(
+    shareUrl('opp/with space', 'abc123xyz789'),
+    'https://khawarizmhub.vercel.app/opportunities/opp%2Fwith%20space?s=abc123xyz789',
+  );
+});
+
+ok('share text includes real deadline and omits missing or placeholder organisations', () => {
+  const dated = base({
+    title: 'منحة تطوير',
+    org: 'مركز خوارزم',
+    deadline: '2027-05-01',
+    deadlineStatus: 'date',
+  });
+  const datedText = shareText(dated);
+  assert.ok(datedText.startsWith('لقيت الفرصة دي وافتكرتك:\n*منحة تطوير*'));
+  assert.ok(datedText.includes('\nالجهة: مركز خوارزم\n'));
+  assert.ok(datedText.includes('آخر موعد:'));
+  assert.ok(datedText.endsWith('التفاصيل وطريقة التقديم:'));
+  assert.ok(!datedText.includes('https://'));
+
+  const rolling = base({ org: '', deadlineStatus: 'rolling', deadline: '' });
+  const rollingText = shareText(rolling);
+  assert.ok(rollingText.includes('التقديم مستمر'));
+  assert.ok(!rollingText.includes('الجهة:'));
+  const placeholder = base({ org: '[اسم الجهة]', deadlineStatus: 'rolling', deadline: '' });
+  assert.ok(!shareText(placeholder).includes('الجهة:'));
+});
+
+ok('WhatsApp and Telegram links encode Arabic text, URL and newlines', () => {
+  const text = 'فرصة جديدة\nللي محتاجها';
+  const url = 'https://khawarizmhub.vercel.app/opportunities/opp-1?s=abc123xyz789';
+  const whatsapp = whatsappShareUrl(text, url);
+  assert.ok(whatsapp.startsWith('https://wa.me/?text='));
+  assert.equal(
+    decodeURIComponent(whatsapp.slice('https://wa.me/?text='.length)),
+    text + '\n' + url,
+  );
+
+  const telegram = telegramShareUrl(text, url);
+  assert.ok(telegram.startsWith('https://t.me/share/url?url='));
+  assert.ok(telegram.includes('&text='));
+  assert.ok(decodeURIComponent(telegram).includes(text));
+  assert.ok(decodeURIComponent(telegram).includes(url));
+});
+
+ok('native sharing is detected only when the browser exposes share()', () => {
+  assert.equal(supportsNativeShare({ share: () => undefined }), true);
+  assert.equal(supportsNativeShare({}), false);
+  assert.equal(supportsNativeShare(null), false);
+});
+
+ok('visitor ids are validated and state updates replace the snapshot', () => {
+  const stored = new Map<string, string>([
+    ['kh.vid', 'invalid-private-id'],
+    ['kh.sid', 'invalid-public-id'],
+  ]);
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => stored.set(key, value),
+      },
+    },
+  });
+
+  const visitor = getVisitorState();
+  assert.ok(isVisitorId(visitor.vid));
+  assert.ok(isShareId(visitor.sid));
+  assert.notEqual(visitor.vid, 'invalid-private-id');
+  assert.notEqual(visitor.sid, 'invalid-public-id');
+
+  const before = getVisitorState();
+  markVisitorShared('opp-test');
+  const after = getVisitorState();
+  assert.notStrictEqual(after, before);
+  assert.deepEqual(after.shared, ['opp-test']);
 });
 
 console.log(`all ${n} passed`);

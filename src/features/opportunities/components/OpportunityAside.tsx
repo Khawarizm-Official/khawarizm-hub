@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ShareBox } from '@/features/share';
 import { opportunityCategoryPath } from '@/shared/config/categories';
 import { safeUrl } from '@/shared/lib/format';
 import type { Opportunity } from '@/shared/types/domain';
@@ -67,6 +68,8 @@ export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) 
         )}
         {!ended ? <small className="hand-note center">التقديم بيتم عند الجهة نفسها</small> : null}
       </div>
+
+      <ShareBox opportunity={opportunity} />
 
       {sourceVideoUrl ? (
         <a

@@ -21,3 +21,19 @@ export function isPlaceholder(text: unknown): boolean {
 export function arabicNumber(value: number): string {
   return Number(value).toLocaleString('ar-EG');
 }
+
+export interface ArabicPluralForms {
+  zero: string;
+  one: string;
+  two: string;
+  few: string;
+  many: string;
+  other: string;
+}
+
+/** Picks the Arabic plural form for a number and replaces `{n}` with its Arabic display. */
+export function pluralAr(value: number, forms: ArabicPluralForms): string {
+  const number = Number(value);
+  const category = new Intl.PluralRules('ar-EG').select(number);
+  return forms[category].replaceAll('{n}', arabicNumber(number));
+}

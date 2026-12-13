@@ -63,6 +63,31 @@ export function deadlineText(item: DeadlineFields): string {
   return resolveDeadlineStatus(item) === 'date' ? 'آخر موعد: ' + value : value;
 }
 
+function utcDay(value: string): number | null {
+  if (!isIsoDate(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const timestamp = Date.UTC(year, month - 1, day);
+  const date = new Date(timestamp);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return timestamp;
+}
+
+/** Whole days from Cairo today to a confirmed deadline; never invents a missing date. */
+export function daysLeft(item: DeadlineFields, todayIso: string = today()): number | undefined {
+  if (resolveDeadlineStatus(item) !== 'date') return undefined;
+  const deadline = utcDay(String(item.deadline || ''));
+  const start = utcDay(todayIso);
+  if (deadline === null || start === null) return undefined;
+  const difference = Math.round((deadline - start) / (24 * 60 * 60 * 1000));
+  return difference >= 0 ? difference : undefined;
+}
+
 /** An "open" opportunity is shown as "ended" only when it has a confirmed date that passed. */
 export function effectiveStatus(opportunity: Opportunity, todayIso: string = today()): Opportunity {
   const expired =
