@@ -9,6 +9,11 @@ import path from 'node:path';
 import { createPostgrestMock } from './mock-postgrest';
 import { buildApiBundle } from '@/server/content/public-bundle';
 import type { RawPublicBundle } from '@/server/db/types';
+import {
+  downloadImage,
+  type ImageTransport,
+  type RemoteImageResponse,
+} from '@/server/media/remote-image';
 import { parseFeed, parseVideoId } from '@/server/youtube';
 
 // Test responses are asserted at runtime, so their shape is deliberately loose.
@@ -87,6 +92,21 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       process.exitCode = 1;
     },
   );
+const fakeImageResponse = (
+  status: number,
+  body: Uint8Array[],
+  headers: Record<string, string> = {},
+): RemoteImageResponse => ({
+  status,
+  headers: {
+    get(name) {
+      return headers[name.toLowerCase()] ?? null;
+    },
+  },
+  body: (async function* () {
+    for (const chunk of body) yield chunk;
+  })(),
+});
 (async () => {
   for (let i = 0; i < 40; i++) {
     try {
@@ -100,6 +120,66 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const r = await call('GET', '/public');
     assert.equal(r.s, 200);
     assert.equal(r.j.opportunities.length, 0);
+  });
+  await ok('remote image download: success and size limit', async () => {
+    const previousHosts = process.env.MCP_FILE_HOSTS;
+    process.env.MCP_FILE_HOSTS = '';
+    try {
+      const successTransport: ImageTransport = async () =>
+        fakeImageResponse(200, [Buffer.from('image-bytes')], { 'content-length': '11' });
+      assert.deepEqual(
+        await downloadImage('https://cdn.example.com/opportunity.png', successTransport),
+        Buffer.from('image-bytes'),
+      );
+
+      const headerLimit: ImageTransport = async () =>
+        fakeImageResponse(200, [], { 'content-length': String(8 * 1024 * 1024 + 1) });
+      await assert.rejects(
+        downloadImage('https://cdn.example.com/large.png', headerLimit),
+        /larger than 8 MB/,
+      );
+
+      const streamLimit: ImageTransport = async () =>
+        fakeImageResponse(200, [Buffer.alloc(8 * 1024 * 1024 + 1)]);
+      await assert.rejects(
+        downloadImage('https://cdn.example.com/large.png', streamLimit),
+        /larger than 8 MB/,
+      );
+    } finally {
+      if (previousHosts === undefined) delete process.env.MCP_FILE_HOSTS;
+      else process.env.MCP_FILE_HOSTS = previousHosts;
+    }
+  });
+  await ok('remote image download: unsafe URLs and redirects are rejected', async () => {
+    const previousHosts = process.env.MCP_FILE_HOSTS;
+    process.env.MCP_FILE_HOSTS = '';
+    try {
+      const unusedTransport: ImageTransport = async () => {
+        throw new Error('transport should not be called');
+      };
+      for (const url of [
+        'http://cdn.example.com/image.png',
+        'https://127.0.0.1/image.png',
+        'https://169.254.169.254/latest/meta-data',
+        'https://localhost/image.png',
+      ]) {
+        await assert.rejects(downloadImage(url, unusedTransport), /not allowed|not valid/);
+      }
+
+      let requests = 0;
+      const redirectTransport: ImageTransport = async () => {
+        requests++;
+        return fakeImageResponse(302, [], { location: 'https://127.0.0.1/private.png' });
+      };
+      await assert.rejects(
+        downloadImage('https://cdn.example.com/image.png', redirectTransport),
+        /not allowed/,
+      );
+      assert.equal(requests, 1);
+    } finally {
+      if (previousHosts === undefined) delete process.env.MCP_FILE_HOSTS;
+      else process.env.MCP_FILE_HOSTS = previousHosts;
+    }
   });
   await ok('admin routes need a session', async () =>
     assert.equal((await call('GET', '/admin/opportunities')).s, 401),
@@ -126,6 +206,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     ),
   );
   let adminThumbnailKey: Json;
+  let adminSquareThumbnailKey: Json;
   await ok('admin thumbnail upload + public media proxy', async () => {
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -147,11 +228,50 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const result = (await upload.json()) as Json;
     adminThumbnailKey = result.key;
     assert.ok(result.key.startsWith('opportunities/'));
+    assert.equal(result.width, 1200);
+    assert.equal(result.height, 675);
     assert.equal(result.storage, BACKEND === 'mock' ? 'supabase' : 'local');
     assert.equal(result.uploadSession, uploadSession);
     const media = await fetch(BASE + result.url);
     assert.equal(media.status, 200);
     assert.equal(media.headers.get('content-type'), 'image/webp');
+  });
+  await ok('admin 1:1 image upload gets square dimensions and key suffix', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const form = new FormData();
+    form.append('file', new Blob([png], { type: 'image/png' }), 'square.png');
+    form.append('aspect', '1:1');
+    const upload = await fetch(BASE + '/api/admin/media/opportunity-thumbnails', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Hub-Admin': '1' },
+      body: form,
+    });
+    assert.equal(upload.status, 201);
+    const result = (await upload.json()) as Json;
+    adminSquareThumbnailKey = result.key;
+    assert.equal(result.width, 1080);
+    assert.equal(result.height, 1080);
+    assert.match(result.key, /-sq\.webp$/);
+  });
+  await ok('square image key is refused as thumbnail and accepted in gallery', async () => {
+    const refused = await call('POST', '/admin/opportunities', {
+      title: 'صورة مربعة كغلاف',
+      type: 'grant',
+      thumbnail: adminSquareThumbnailKey,
+    });
+    assert.equal(refused.s, 422);
+    assert.equal(refused.j.fields.thumbnail, 'صورة الكارت لازم تكون 16:9');
+    const accepted = await call('POST', '/admin/opportunities', {
+      title: 'صورة مربعة في المعرض',
+      type: 'grant',
+      gallery: [adminSquareThumbnailKey],
+    });
+    assert.equal(accepted.s, 201);
+    assert.deepEqual(accepted.j.gallery, [adminSquareThumbnailKey]);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + accepted.j.id)).s, 200);
   });
   let id: Json;
   await ok('create opportunity (draft)', async () => {
@@ -632,6 +752,13 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const listed = (await rpc(draftsTok, 'tools/list')).j.result.tools as Json[];
     const createTool = listed.find((t) => t.name === 'create_opportunity');
     const updateTool = listed.find((t) => t.name === 'update_opportunity');
+    const uploadTool = listed.find((t) => t.name === 'upload_opportunity_thumbnail');
+    assert.deepEqual(uploadTool._meta['openai/fileParams'], ['image']);
+    assert.equal(uploadTool.inputSchema.required.length, 0);
+    assert.equal(
+      uploadTool.inputSchema.properties.image.properties.additionalProperties,
+      undefined,
+    );
     for (const t of [createTool, updateTool]) {
       assert.deepEqual(t.inputSchema.properties.type.enum, [
         'grant',
@@ -690,6 +817,40 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     });
     assert.ok(!uploaded.err, uploaded.text);
     assert.ok(uploaded.data.key.startsWith('opportunities/'));
+    assert.equal(uploaded.data.width, 1200);
+    assert.equal(uploaded.data.height, 675);
+
+    const squareUploaded = await tool(draftsTok, 'upload_opportunity_thumbnail', {
+      image_base64: png,
+      aspect: '1:1',
+    });
+    assert.ok(!squareUploaded.err, squareUploaded.text);
+    assert.equal(squareUploaded.data.width, 1080);
+    assert.equal(squareUploaded.data.height, 1080);
+    assert.match(squareUploaded.data.key, /-sq\.webp$/);
+    const squareAsThumbnail = await tool(draftsTok, 'create_opportunity', {
+      title: 'مربعة كغلاف',
+      type: 'grant',
+      thumbnail: squareUploaded.data.key,
+    });
+    assert.ok(squareAsThumbnail.err);
+    const squareAsGallery = await tool(draftsTok, 'create_opportunity', {
+      title: 'مربعة في المعرض',
+      type: 'grant',
+      gallery: [squareUploaded.data.key],
+    });
+    assert.ok(!squareAsGallery.err, squareAsGallery.text);
+    assert.deepEqual(squareAsGallery.data.item.gallery, [squareUploaded.data.key]);
+    await call('DELETE', '/admin/opportunities/' + squareAsGallery.data.item.id);
+
+    const neitherImage = await tool(draftsTok, 'upload_opportunity_thumbnail', {});
+    assert.ok(neitherImage.err);
+    const bothImages = await tool(draftsTok, 'upload_opportunity_thumbnail', {
+      image: { download_url: 'https://cdn.example.com/image.png', file_id: 'file-1' },
+      image_base64: png,
+    });
+    assert.ok(bothImages.err);
+
     const created = await tool(draftsTok, 'create_opportunity', {
       title: 'فرصة بصورة',
       type: 'grant',

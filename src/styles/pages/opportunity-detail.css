@@ -198,6 +198,7 @@
 .opp-gallery__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 18px;
 }
 .opp-gallery__item {
@@ -211,6 +212,19 @@
 }
 .opp-gallery__item--wide {
   grid-column: 1 / -1;
+}
+.opp-gallery__item--square {
+  aspect-ratio: 1;
+}
+.opp-gallery__item--square:only-child {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 560px;
+  justify-self: center;
+}
+.opp-gallery__item a {
+  position: absolute;
+  inset: 0;
 }
 .opp-gallery__item img {
   width: 100%;

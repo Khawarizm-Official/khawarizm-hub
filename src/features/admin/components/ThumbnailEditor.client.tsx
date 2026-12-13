@@ -16,8 +16,11 @@ import {
   THUMBNAIL_MAX_INPUT_BYTES,
   THUMBNAIL_MAX_STORED_BYTES,
   THUMBNAIL_WIDTH,
+  SQUARE_SIZE,
+  isSquareKey,
   isThumbnailKey,
   thumbnailPublicPath,
+  type ImageAspect,
 } from '@/shared/lib/thumbnails';
 import { Icon } from '@/shared/ui/Icon';
 import { setInputValue } from '../lib/native-input';
@@ -48,6 +51,7 @@ interface Offset {
 
 const PREVIEW_WIDTH = 640;
 const PREVIEW_HEIGHT = 360;
+const SQUARE_PREVIEW_SIZE = 360;
 const OUTPUT_QUALITIES = [0.84, 0.76, 0.68, 0.6];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -94,6 +98,7 @@ export function ThumbnailEditor({
   const initialKey = typeof value === 'string' && isThumbnailKey(value) ? value : '';
   const [storedValue, setStoredValue] = useState(initialKey);
   const [savedKey, setSavedKey] = useState(initialKey);
+  const [aspect, setAspect] = useState<ImageAspect>(isSquareKey(initialKey) ? '1:1' : '16:9');
   const [source, setSource] = useState<SourceImage | null>(null);
   const [preparedUrl, setPreparedUrl] = useState('');
   const [zoom, setZoom] = useState(1);
@@ -112,6 +117,11 @@ export function ThumbnailEditor({
     offsetX: number;
     offsetY: number;
   } | null>(null);
+  const square = aspect === '1:1';
+  const previewWidth = square ? SQUARE_PREVIEW_SIZE : PREVIEW_WIDTH;
+  const previewHeight = square ? SQUARE_PREVIEW_SIZE : PREVIEW_HEIGHT;
+  const outputWidth = square ? SQUARE_SIZE : THUMBNAIL_WIDTH;
+  const outputHeight = square ? SQUARE_SIZE : THUMBNAIL_HEIGHT;
 
   useEffect(() => {
     const element = hiddenRef.current;
@@ -135,8 +145,8 @@ export function ThumbnailEditor({
     if (!canvas || !source) return;
     const context = canvas.getContext('2d');
     if (!context) return;
-    drawCover(context, source, zoom, offset, PREVIEW_WIDTH, PREVIEW_HEIGHT);
-  }, [source, zoom, offset]);
+    drawCover(context, source, zoom, offset, previewWidth, previewHeight);
+  }, [source, zoom, offset, previewWidth, previewHeight]);
 
   useEffect(
     () => () => {
@@ -213,8 +223,8 @@ export function ThumbnailEditor({
     setMessage('');
     try {
       const canvas = document.createElement('canvas');
-      canvas.width = THUMBNAIL_WIDTH;
-      canvas.height = THUMBNAIL_HEIGHT;
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('canvas');
       drawCover(
@@ -222,9 +232,9 @@ export function ThumbnailEditor({
         source,
         zoom,
         offset,
-        THUMBNAIL_WIDTH,
-        THUMBNAIL_HEIGHT,
-        THUMBNAIL_WIDTH / PREVIEW_WIDTH,
+        outputWidth,
+        outputHeight,
+        outputWidth / previewWidth,
       );
       let blob: Blob | null = null;
       for (const quality of OUTPUT_QUALITIES) {
@@ -240,7 +250,7 @@ export function ThumbnailEditor({
       const nextUrl = URL.createObjectURL(blob);
       setPreparedUrl(nextUrl);
       const token = crypto.randomUUID();
-      registerPendingThumbnail(token, blob, savedKey);
+      registerPendingThumbnail(token, blob, savedKey, aspect);
       setStoredValue('pending:' + token);
       setMessage('الصورة جاهزة. اضغط «حفظ» لبدء الرفع ومتابعة نسبة التقدم.');
     } catch {
@@ -352,8 +362,28 @@ export function ThumbnailEditor({
         }}
       />
 
+      {isGallery ? (
+        <div className="thumbnail-editor__aspects" role="group" aria-label="نسبة الصورة">
+          {(['16:9', '1:1'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={'chip chip--sm' + (aspect === value ? ' is-active' : '')}
+              aria-pressed={aspect === value}
+              onClick={() => {
+                if (aspect === value) return;
+                setAspect(value);
+                if (source || preparedUrl || savedKey) invalidatePrepared();
+              }}
+            >
+              {value === '16:9' ? '١٦:٩' : '١:١'}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <div
-        className="thumbnail-editor__drop"
+        className={'thumbnail-editor__drop' + (square ? ' thumbnail-editor__drop--square' : '')}
         role="button"
         tabIndex={0}
         aria-label={isGallery ? 'اختر صورة إضافية أو الصق صورة' : 'اختر صورة أو الصق صورة'}
@@ -370,8 +400,8 @@ export function ThumbnailEditor({
         ) : source ? (
           <canvas
             ref={canvasRef}
-            width={PREVIEW_WIDTH}
-            height={PREVIEW_HEIGHT}
+            width={previewWidth}
+            height={previewHeight}
             aria-label="معاينة القص"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}

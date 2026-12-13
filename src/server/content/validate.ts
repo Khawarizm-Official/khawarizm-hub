@@ -1,6 +1,6 @@
 import { fail } from '@/server/api/http';
 import type { FieldDefinition } from '@/shared/schema';
-import { isThumbnailKey } from '@/shared/lib/thumbnails';
+import { isSquareKey, isThumbnailKey } from '@/shared/lib/thumbnails';
 
 /* Server-side validation and sanitizing driven by the schema. Unknown keys are dropped. */
 
@@ -59,6 +59,7 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
         throw new FieldError('الصورة لسه متحفظتش. دوس حفظ بعد القص.');
       }
       if (!isThumbnailKey(key)) throw new FieldError('مفتاح صورة غير صالح');
+      if (isSquareKey(key)) throw new FieldError('صورة الكارت لازم تكون 16:9');
       return key;
     }
     case 'images': {

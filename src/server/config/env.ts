@@ -43,6 +43,10 @@ export const env = {
   get mcpAllowedOrigins(): string {
     return process.env.MCP_ALLOWED_ORIGINS || '';
   },
+  /** Optional comma-separated host suffixes allowed for MCP file downloads. */
+  get mcpFileHosts(): string {
+    return process.env.MCP_FILE_HOSTS || '';
+  },
   /** When `1`, the MCP token may be passed as `?token=` instead of a Bearer header. */
   get mcpAllowUrlToken(): boolean {
     return process.env.MCP_ALLOW_URL_TOKEN === '1';

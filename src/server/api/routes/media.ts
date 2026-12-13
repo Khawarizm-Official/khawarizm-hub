@@ -5,7 +5,11 @@ import {
   storeThumbnail,
   thumbnailStorageMode,
 } from '@/server/media/thumbnail-storage';
-import { THUMBNAIL_MAX_INPUT_BYTES, isThumbnailKey } from '@/shared/lib/thumbnails';
+import {
+  THUMBNAIL_MAX_INPUT_BYTES,
+  isThumbnailKey,
+  type ImageAspect,
+} from '@/shared/lib/thumbnails';
 import type { ApiContext } from '../context';
 
 /** Public, same-origin media proxy for private opportunity thumbnails. */
@@ -42,9 +46,14 @@ export async function uploadOpportunityThumbnail({ request }: ApiContext): Promi
   if (!file.size || file.size > THUMBNAIL_MAX_INPUT_BYTES) {
     throw fail(413, 'invalid_thumbnail_size', 'Image must be smaller than 8 MB');
   }
+  const aspectValue = String(form.get('aspect') || '16:9');
+  if (aspectValue !== '16:9' && aspectValue !== '1:1') {
+    throw fail(400, 'invalid_aspect', 'Image aspect must be 16:9 or 1:1');
+  }
+  const aspect = aspectValue as ImageAspect;
   let prepared;
   try {
-    prepared = await prepareThumbnail(new Uint8Array(await file.arrayBuffer()));
+    prepared = await prepareThumbnail(new Uint8Array(await file.arrayBuffer()), { aspect });
   } catch (error) {
     const code = error instanceof Error ? error.message : 'invalid_thumbnail';
     throw fail(400, code, 'The image could not be processed');

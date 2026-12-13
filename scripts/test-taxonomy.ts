@@ -10,6 +10,10 @@ import {
   filterOpportunities,
   matchesSearch,
 } from '@/features/opportunities/lib/filter-opportunities';
+import {
+  opportunityDetailImages,
+  opportunityHeroImage,
+} from '@/features/opportunities/lib/opportunity-images';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 
@@ -124,6 +128,17 @@ ok('search accepts a trailing space while the user types', () => {
     filterOpportunities([turkeyGrant], { ...EMPTY_FILTERS, q: 'منحة تركيا ' }).length,
     1,
   );
+});
+
+ok('square gallery images stay in the gallery instead of becoming the cover', () => {
+  const squareOnly = base({ gallery: ['opportunities/square-sq.webp'] });
+  assert.equal(opportunityHeroImage(squareOnly), '');
+  assert.deepEqual(opportunityDetailImages(squareOnly), ['opportunities/square-sq.webp']);
+  const mixed = base({
+    gallery: ['opportunities/wide.webp', 'opportunities/square-sq.webp'],
+  });
+  assert.equal(opportunityHeroImage(mixed), 'opportunities/wide.webp');
+  assert.deepEqual(opportunityDetailImages(mixed), ['opportunities/square-sq.webp']);
 });
 
 console.log(`all ${n} passed`);

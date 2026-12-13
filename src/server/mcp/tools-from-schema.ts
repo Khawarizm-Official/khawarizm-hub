@@ -35,6 +35,18 @@ const DEFAULT_IMAGES_MAX_ITEMS = 6;
 const DEFAULT_NUMBER_MAX = 9999;
 const LIST_MAX_LIMIT = 50;
 const THUMBNAIL_BASE64_MAX_LENGTH = 11_500_000;
+const FILE_PARAM = {
+  type: 'object',
+  properties: {
+    download_url: { type: 'string' },
+    file_id: { type: 'string' },
+    mime_type: { type: 'string' },
+    file_name: { type: 'string' },
+  },
+  required: ['download_url', 'file_id'],
+};
+const IMAGE_ASPECT_PROPERTY = { type: 'string', enum: ['16:9', '1:1'] };
+const IMAGE_FIT_PROPERTY = { type: 'string', enum: ['cover', 'contain'] };
 
 /** JSON-schema property of one field. */
 function fieldProperty(field: FieldDefinition) {
@@ -224,7 +236,7 @@ function withAnnotations(tool: McpTool): McpTool {
       readOnlyHint: readOnly,
       destructiveHint: readOnly ? false : name.startsWith('delete_'),
       idempotentHint: readOnly || name.startsWith('update_') || name.startsWith('delete_'),
-      openWorldHint: name === 'preview_youtube',
+      openWorldHint: name === 'preview_youtube' || name === 'upload_opportunity_thumbnail',
     },
   };
 }
@@ -256,7 +268,7 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
     tools.push({
       name: 'prepare_opportunity_thumbnail',
       description:
-        'Prepare an opportunity image before attaching it. Accepts a base64 image or data URL, crops it to 16:9, resizes it to 1200x675 and compresses it to WebP. Pass the returned image_base64 to upload_opportunity_thumbnail.',
+        'Prepare an opportunity image before attaching it. Accepts a base64 image or data URL, crops it to 16:9 (1200x675) or 1:1 (1080x1080), and compresses it to WebP. Pass the returned image_base64 to upload_opportunity_thumbnail. Not needed when you have the file: call upload_opportunity_thumbnail with it directly.',
       inputSchema: objectSchema(
         {
           image_base64: {
@@ -264,6 +276,8 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
             maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
             description: 'Raw image bytes encoded as base64, or a data:image/... URL.',
           },
+          aspect: IMAGE_ASPECT_PROPERTY,
+          fit: IMAGE_FIT_PROPERTY,
         },
         ['image_base64'],
       ),
@@ -281,18 +295,19 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
     tools.push({
       name: 'upload_opportunity_thumbnail',
       description:
-        'Upload a prepared or raw opportunity image to secure storage. Returns a storage key for thumbnail or gallery[]. Use empty values to remove images; omit those fields when updating unrelated fields to preserve them.',
-      inputSchema: objectSchema(
-        {
-          image_base64: {
-            type: 'string',
-            maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
-            description:
-              'The image_base64 returned by prepare_opportunity_thumbnail, or a raw base64 image.',
-          },
+        'Upload an opportunity image and get a storage key. If the image is a file in this chat (attached or generated), pass it as "image"; never convert it to base64. Use aspect "16:9" for thumbnail and "1:1" for additional gallery images. fit "contain" (default for files) keeps the whole design; "cover" crops to fill.',
+      inputSchema: objectSchema({
+        image: FILE_PARAM,
+        image_base64: {
+          type: 'string',
+          maxLength: THUMBNAIL_BASE64_MAX_LENGTH,
+          description:
+            'The image_base64 returned by prepare_opportunity_thumbnail, or a raw base64 image.',
         },
-        ['image_base64'],
-      ),
+        aspect: IMAGE_ASPECT_PROPERTY,
+        fit: IMAGE_FIT_PROPERTY,
+      }),
+      _meta: { 'openai/fileParams': ['image'] },
     });
   }
   for (const name of collectionNames) {

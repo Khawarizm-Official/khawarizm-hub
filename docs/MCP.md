@@ -46,14 +46,17 @@ Each fact belongs in one field. The AI must not paste the announcement verbatim,
 
 ### Opportunity images and gallery
 
-Images are optional. `thumbnail` is the cover image and `gallery[]` holds up to six extra detail images.
+Images are optional. `thumbnail` is the 16:9 cover image and `gallery[]` holds up to six extra images in either 16:9 or 1:1.
 
-1. `prepare_opportunity_thumbnail` accepts a base64 image or data URL and returns a cropped, 1200×675 WebP `image_base64` payload.
-2. `upload_opportunity_thumbnail` accepts that prepared payload (or a raw base64 image) and returns a private storage `key`.
-3. Pass the key as `thumbnail`, or as one item in `gallery[]`, in `create_opportunity` / `update_opportunity`. Pass `thumbnail: ""` or `gallery: []` to remove images. **Omit both fields when changing unrelated content**, so existing images are preserved.
-4. `get_opportunity_thumbnail` retrieves the current cover and gallery keys plus same-origin media paths.
+1. For an image already attached to the chat, call `upload_opportunity_thumbnail` and pass the file object as `image`. The tool declares the OpenAI file-parameter hint (`_meta["openai/fileParams"] = ["image"]`), so compatible ChatGPT clients can upload a generated or attached image without converting it to base64. The server downloads it through a restricted HTTPS client and never exposes its signed URL.
+2. `upload_opportunity_thumbnail` returns a private storage `key`. Use `aspect: "16:9"` for the cover, `aspect: "1:1"` for square gallery images, and `fit: "contain"` when the whole design must remain visible. Files default to `contain`; base64 input defaults to `cover`.
+3. `prepare_opportunity_thumbnail` remains available for a base64 image or data URL. It returns a WebP `image_base64` payload for `upload_opportunity_thumbnail`. It is not needed when the image is already a chat file.
+4. Pass the returned key as `thumbnail`, or as one item in `gallery[]`, in `create_opportunity` / `update_opportunity`. Pass `thumbnail: ""` or `gallery: []` to remove images. **Omit both fields when changing unrelated content**, so existing images are preserved.
+5. `get_opportunity_thumbnail` retrieves the current cover and gallery keys plus same-origin media paths.
 
 The image tools use the site's server-side Supabase credentials; the AI never receives a service key or direct storage URL. A token must be allowed to write at least one of `thumbnail` or `gallery` to see the upload tool; if both fields are denied it cannot upload. New uploads also require an immediate (`allow`) create or update permission, so approval-only tokens never store images outside the review queue. Image uploads count as writes.
+
+Remote chat-file downloads accept HTTPS on port 443 only, reject private/special network destinations and unsafe redirects, enforce an 8 MB input limit and a 15-second timeout, and never include the signed URL in an error or audit entry. Set `MCP_FILE_HOSTS` to a comma-separated allowlist of host suffixes (for example `files.example.com`) to restrict downloads further; when it is unset, any public host is allowed.
 
 ## Review queue
 /admin → الذكاء الاصطناعي → قايمة المراجعة: every pending proposal shows what the AI wants (create / update / delete / settings), with the exact data. Approve applies it through the normal content layer; reject discards it. The nav badge shows how many are waiting.
@@ -87,7 +90,7 @@ The authorization code table is `hub_oauth_codes` (`supabase/migrations/20261207
 ## Limits and honest notes
 - Permissions are per token and per content type/field/settings group. Not implemented: per-value rules (e.g. "only type = course"), IP allowlists, per-field approval, OAuth refresh tokens.
 - Quotas and the audit log live in the same store as content (Supabase in production). Last-write-wins; fine for one owner, not for heavy concurrent writers.
-- Tested here with a JSON-RPC integration suite (40 tests per backend, including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, thumbnail prepare/upload/attach/preserve/remove, gallery validation and shared-key cleanup, copy guidance, and the real `tools/list` schemas) and a browser run of the admin; not tested with a real AI client or a hosted connector.
+- Tested here with a JSON-RPC integration suite (44 tests per backend, including approval flow, quotas, expiry, kill switch, OAuth PKCE exchange, revocation, thumbnail prepare/upload/attach/preserve/remove, gallery validation and shared-key cleanup, copy guidance, and the real `tools/list` schemas) and a browser run of the admin; not tested with a real AI client or a hosted connector.
 
 
 ## Production notes (Dec 2026)

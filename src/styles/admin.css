@@ -933,6 +933,19 @@ fieldset.field > legend,
 }
 
 /* opportunity thumbnail editor */
+.thumbnail-editor__aspects {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.thumbnail-editor__aspects .chip {
+  min-height: 40px;
+  cursor: pointer;
+}
+.thumbnail-editor__aspects .chip.is-active {
+  background: var(--ink);
+  color: var(--gold);
+}
 .thumbnail-editor__drop {
   position: relative;
   display: grid;
@@ -948,6 +961,10 @@ fieldset.field > legend,
     border-color 0.18s var(--ease),
     background 0.18s var(--ease),
     transform 0.18s var(--ease);
+}
+.thumbnail-editor__drop--square {
+  aspect-ratio: 1;
+  max-width: 360px;
 }
 .thumbnail-editor__drop:hover,
 .thumbnail-editor__drop:focus-visible {
