@@ -31,7 +31,17 @@ export interface FieldDefinition<Key extends string = string> {
   /** Admin form only: `half` puts two fields side by side on wide screens. */
   width?: 'half' | 'full';
   placeholder?: string;
+  /** Admin form only: the control that suits this kind of answer. */
+  ui?: FieldUi;
+  /** Admin form only: ready answers offered as one-tap buttons. */
+  suggestions?: readonly string[];
 }
+
+/**
+ * `cards` / `segmented` / `level` draw a select; `stepper` a number;
+ * `check` / `star` / `steps` mark the rows of a list.
+ */
+export type FieldUi = 'cards' | 'segmented' | 'level' | 'stepper' | 'check' | 'star' | 'steps';
 
 /** Optional settings shared by every field helper. */
 export interface FieldOptions {
@@ -45,6 +55,8 @@ export interface FieldOptions {
   hint?: string;
   readonly?: boolean;
   default?: string | number | boolean;
+  ui?: FieldUi;
+  suggestions?: readonly string[];
 }
 
 export interface SelectFieldOptions extends FieldOptions {
@@ -118,6 +130,7 @@ export const publishedField = () =>
 /** The "order" number shared by courses and groups (smaller comes first). */
 export const orderField = () =>
   numberField('order', 'الترتيب (الأصغر الأول)', {
+    ui: 'stepper',
     group: 'publish',
     width: 'half',
     default: 100,

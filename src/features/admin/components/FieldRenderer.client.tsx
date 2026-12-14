@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import type { FieldDefinition } from '@/shared/schema';
+import type { IconName } from '@/shared/icons';
+import { daysLeft, daysLeftLabel } from '@/shared/lib/dates';
+import { taxonomy, type FieldDefinition } from '@/shared/schema';
+import type { OpportunityType } from '@/shared/types/domain';
+import { CategoryArt } from '@/shared/ui/art/CategoryArt';
 import { Icon } from '@/shared/ui/Icon';
 import { isoDateFromToday, setInputValue } from '../lib/native-input';
 import { GalleryEditor } from './GalleryEditor.client';
@@ -21,6 +25,49 @@ const MAX_CHIP_OPTIONS = 6;
 const DEFAULT_LINES_MAX_ITEMS = 12;
 const COUNTER_WARN_RATIO = 0.9;
 const URL_PATTERN = /^(https?:\/\/\S+|mailto:\S+|\/\S*|#\S*)?$/;
+
+/** A link field shows the logo of the place it points to. */
+const URL_KINDS: [RegExp, IconName, string][] = [
+  [/whatsapp/i, 'wa', 'https://chat.whatsapp.com/...'],
+  [/telegram/i, 'tg', 'https://t.me/...'],
+  [/playlist/i, 'yt', 'https://www.youtube.com/playlist?list=...'],
+  [/youtube|video/i, 'yt', 'https://youtu.be/...'],
+  [/linkedin/i, 'li', 'https://linkedin.com/...'],
+  [/facebook/i, 'fb', 'https://facebook.com/...'],
+  [/instagram/i, 'ig', 'https://instagram.com/...'],
+  [/tiktok/i, 'tk', 'https://tiktok.com/@...'],
+  [/mail/i, 'mail', 'mailto:name@example.com'],
+];
+
+function urlKind(key: string): { icon: IconName; placeholder: string } {
+  const match = URL_KINDS.find(([pattern]) => pattern.test(key));
+  return match
+    ? { icon: match[1], placeholder: match[2] }
+    : { icon: 'link', placeholder: 'https://' };
+}
+
+/** Ready answers as one-tap buttons under a field. */
+function Suggestions({ items, onPick }: { items: readonly string[]; onPick: (v: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <div className="quick" role="group" aria-label="اختيارات جاهزة">
+      {items.map((item) => (
+        <button type="button" className="quick__btn" key={item} onClick={() => onPick(item)}>
+          + {item}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What the picked date means, so a wrong year or a past day is caught at once. */
+function dateMeaning(value: string): { text: string; past: boolean } | null {
+  const days = daysLeft({ deadline: value, deadlineStatus: 'date' });
+  if (days === undefined) return null;
+  const day = new Date(value + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long' });
+  if (days < 0) return { text: `${day} — الموعد ده فات`, past: true };
+  return { text: `${day} — ${daysLeftLabel(days)}`, past: false };
+}
 
 const DATE_SHORTCUTS: [string, number | null][] = [
   ['النهارده', 0],
@@ -129,7 +176,7 @@ function ListEditor({ field, value }: { field: FieldDefinition; value: unknown }
   }
 
   return (
-    <div className="list-editor">
+    <div className={'list-editor' + (field.ui ? ' list-editor--' + field.ui : '')}>
       <input type="hidden" name={field.key} value={joined} ref={hidden} readOnly />
       <ul ref={listRef}>
         {items.map((item, index) => (
@@ -190,6 +237,18 @@ function ListEditor({ field, value }: { field: FieldDefinition; value: unknown }
           {items.filter((item) => item.text.trim()).length}/{maxItems}
         </small>
       </div>
+      <Suggestions
+        items={(field.suggestions || []).filter(
+          (text) => !items.some((item) => item.text.trim() === text),
+        )}
+        onPick={(text) =>
+          setItems((list) => {
+            const empty = list.findIndex((item) => !item.text.trim());
+            if (empty >= 0) return list.map((item, i) => (i === empty ? { ...item, text } : item));
+            return list.length < maxItems ? [...list, makeItem(text)] : list;
+          })
+        }
+      />
     </div>
   );
 }
@@ -201,7 +260,7 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
   const id = 'f-' + field.key;
   const disabled = field.readonly;
   const hint = field.hint ? <small className="hint">{field.hint}</small> : null;
-  const wrapperClass = 'field' + (field.width === 'half' ? ' field--half' : '');
+  const wrapperClass = 'field' + (field.width ? ' field--' + field.width : '');
   const startText =
     typeof value === 'string' || typeof value === 'number'
       ? String(value)
@@ -211,6 +270,8 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
   const [length, setLength] = useState(startText.length);
   const [urlText, setUrlText] = useState(startText);
   const dateRef = useRef<HTMLInputElement>(null);
+  const [dateText, setDateText] = useState(startText);
+  const textRef = useRef<HTMLInputElement>(null);
   const errorText = (
     <small className="err" data-err role={error ? 'alert' : undefined}>
       {error || ''}
@@ -274,10 +335,13 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
   if (field.type === 'select') {
     const selected = String(value === undefined ? (field.defaultValue ?? '') : value);
     const entries = Object.entries(field.options || {});
-    if (entries.length <= MAX_CHIP_OPTIONS) {
+    if (field.ui || entries.length <= MAX_CHIP_OPTIONS) {
+      const style = field.ui;
       return (
         <fieldset
-          className={wrapperClass + (entries.length > 2 ? ' field--full' : '')}
+          className={
+            wrapperClass + (entries.length > 2 && style !== 'level' ? ' field--full' : '')
+          }
           data-f={field.key}
           hidden={hidden}
           disabled={disabled}
@@ -291,8 +355,12 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
               </>
             ) : null}
           </legend>
-          <div className="choice" role="radiogroup" aria-label={field.label}>
-            {entries.map(([optionValue, text]) => (
+          <div
+            className={style ? 'pick pick--' + style : 'pick'}
+            role="radiogroup"
+            aria-label={field.label}
+          >
+            {entries.map(([optionValue, text], index) => (
               <span key={optionValue} style={{ display: 'contents' }}>
                 <input
                   type="radio"
@@ -301,7 +369,25 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
                   value={optionValue}
                   defaultChecked={optionValue === selected}
                 />
-                <label className="chip" htmlFor={`${id}-${optionValue}`}>
+                <label
+                  className="pick__option"
+                  htmlFor={`${id}-${optionValue}`}
+                  data-value={optionValue}
+                >
+                  {style === 'cards' && optionValue in taxonomy.types ? (
+                    <CategoryArt
+                      type={optionValue as OpportunityType}
+                      accent={taxonomy.types[optionValue as OpportunityType].accent}
+                    />
+                  ) : null}
+                  {style === 'level' ? (
+                    <span className="pick__bars" aria-hidden="true">
+                      {entries.map((entry, bar) => (
+                        <i key={entry[0]} data-on={bar <= index} />
+                      ))}
+                    </span>
+                  ) : null}
+                  {style === 'segmented' ? <i className="pick__dot" aria-hidden="true" /> : null}
                   {text}
                 </label>
               </span>
@@ -383,7 +469,7 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
       >
         {label}
         <div className="affix">
-          <Icon name="link" size={20} />
+          <Icon name={urlKind(field.key).icon} size={22} />
           <input
             className="input"
             id={id}
@@ -391,7 +477,7 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
             type="text"
             dir="ltr"
             inputMode="url"
-            placeholder="https://"
+            placeholder={field.placeholder || urlKind(field.key).placeholder}
             defaultValue={startText}
             disabled={disabled}
             onChange={(event) => setUrlText(event.target.value)}
@@ -430,7 +516,16 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
           defaultValue={startText}
           disabled={disabled}
           ref={dateRef}
+          onChange={(event) => setDateText(event.target.value)}
         />
+        {dateMeaning(dateText) ? (
+          <small
+            className={'date-meaning' + (dateMeaning(dateText)!.past ? ' date-meaning--past' : '')}
+            role="status"
+          >
+            {dateMeaning(dateText)!.text}
+          </small>
+        ) : null}
         {disabled ? null : (
           <div className="quick">
             {DATE_SHORTCUTS.map(([text, days]) => (
@@ -455,21 +550,50 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
   }
 
   const isNumber = field.type === 'number';
+  const stepBy = (by: number) => {
+    const input = textRef.current;
+    if (!input) return;
+    const next = Math.min(
+      field.max ?? Infinity,
+      Math.max(field.min ?? -Infinity, (Number(input.value) || 0) + by),
+    );
+    setInputValue(input, String(next));
+  };
+  const stepper = isNumber && field.ui === 'stepper';
   return (
     <div className={wrapperClass} data-f={field.key} hidden={hidden}>
       {label}
-      <input
-        className="input"
-        id={id}
-        name={field.key}
-        type={isNumber ? 'number' : 'text'}
-        {...(isNumber ? { min: field.min, max: field.max, inputMode: 'numeric' as const } : {})}
-        maxLength={isNumber ? undefined : field.max}
-        placeholder={field.placeholder}
-        defaultValue={startText}
-        disabled={disabled}
-        onChange={(event) => setLength(event.target.value.length)}
-      />
+      <div className={stepper ? 'stepper' : undefined}>
+        {stepper ? (
+          <button type="button" aria-label="قلّل" disabled={disabled} onClick={() => stepBy(-10)}>
+            −
+          </button>
+        ) : null}
+        <input
+          className="input"
+          id={id}
+          name={field.key}
+          ref={textRef}
+          type={isNumber ? 'number' : 'text'}
+          {...(isNumber ? { min: field.min, max: field.max, inputMode: 'numeric' as const } : {})}
+          maxLength={isNumber ? undefined : field.max}
+          placeholder={field.placeholder}
+          defaultValue={startText}
+          disabled={disabled}
+          onChange={(event) => setLength(event.target.value.length)}
+        />
+        {stepper ? (
+          <button type="button" aria-label="زوّد" disabled={disabled} onClick={() => stepBy(10)}>
+            +
+          </button>
+        ) : null}
+      </div>
+      {disabled ? null : (
+        <Suggestions
+          items={field.suggestions || []}
+          onPick={(text) => textRef.current && setInputValue(textRef.current, text)}
+        />
+      )}
       <div className="cluster between">
         <span>{hint}</span>
         {isNumber ? null : <Counter length={length} max={field.max} />}
