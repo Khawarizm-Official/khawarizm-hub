@@ -6,7 +6,8 @@ import { pluralAr, type ArabicPluralForms } from '@/shared/lib/format';
 import { useVisitorState } from '@/shared/lib/visitor';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
-import { Icon, type IconName } from '@/shared/ui/Icon';
+import type { IconName } from '@/shared/icons';
+import { Icon } from '@/shared/ui/Icon';
 import {
   ALL,
   EMPTY_FILTERS,
