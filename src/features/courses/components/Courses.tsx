@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { safeUrl } from '@/shared/lib/format';
 import type { Course } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { CourseProgress } from './CourseProgress.client';
 import { hasTimeline, levelLabels, videoCount, videoThumbnail } from '../course-model';
 
 export function Courses({ courses = [] }: { courses?: Course[] }) {
@@ -43,6 +44,12 @@ export function Courses({ courses = [] }: { courses?: Course[] }) {
             ) : null}
             {course.duration ? <p className="muted">المدة: {course.duration}</p> : null}
             {course.description ? <p className="muted mt-1">{course.description}</p> : null}
+            {timeline ? (
+              <CourseProgress
+                courseId={course.id}
+                videoIds={course.lessons!.map((lesson) => lesson.videoId)}
+              />
+            ) : null}
             {timeline ? (
               <Link className="btn sketch mt-2" href={'/courses/' + encodeURIComponent(course.id)}>
                 ابدأ المسار ←

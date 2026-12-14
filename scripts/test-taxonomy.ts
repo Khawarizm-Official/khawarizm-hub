@@ -18,6 +18,7 @@ import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 import { buildApiBundle, buildSiteData } from '@/server/content/public-bundle';
 import { runSample } from '@/features/home/lib/playground';
 import { deadlineCalendarUrl } from '@/features/opportunities/lib/calendar';
+import { parseSaved } from '@/features/saved/saved-store';
 import { buildBadges, impactLevel } from '@/features/pulse';
 import { lessonsFromApiPage, parsePlaylistId, starterNote } from '@/server/youtube/playlist';
 import { pluralAr } from '@/shared/lib/format';
@@ -478,6 +479,12 @@ ok('deadline calendar link is a one-day event across month ends', () => {
   const url = deadlineCalendarUrl('2026-12-31', 'منحة', 'https://x.test/a');
   assert.match(url, /dates=20261231%2F20270101/);
   assert.equal(deadlineCalendarUrl('', 'منحة', ''), '');
+});
+
+ok('saved list survives broken or foreign storage', () => {
+  assert.deepEqual(parseSaved('not json'), []);
+  assert.deepEqual(parseSaved('{"a":1}'), []);
+  assert.equal(parseSaved('[null,1,{"id":"a","title":"t"}]').length, 1);
 });
 
 console.log(`all ${n} passed`);

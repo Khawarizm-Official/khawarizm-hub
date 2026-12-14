@@ -1,4 +1,5 @@
 import { PulseBeacon } from '@/features/pulse';
+import { SavedTray } from '@/features/saved';
 import { getPublicData } from '@/server/content/public-data';
 import { buildSiteJsonLd } from '@/shared/seo/json-ld';
 import { JsonLd } from '@/shared/ui/JsonLd';
@@ -19,7 +20,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         تخطي للمحتوى
       </a>
       <Announcement announcement={data.settings.announcement} />
-      <Header links={links} />
+      <Header links={links} extra={<SavedTray />} />
       <PulseBeacon />
       {children}
       <Footer links={links} />

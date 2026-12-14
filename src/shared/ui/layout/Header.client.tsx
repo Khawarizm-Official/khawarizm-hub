@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { navItems } from '@/shared/config/nav';
 import { siteConfig } from '@/shared/config/site';
 import { hasLink } from '@/shared/lib/format';
@@ -12,6 +12,8 @@ import { Icon } from '../Icon';
 
 interface HeaderProps {
   links?: Partial<LinkSettings>;
+  /** Extra header control supplied by the app layout (the saved-items button). */
+  extra?: ReactNode;
 }
 
 function isActivePath(pathname: string, href: string): boolean {
@@ -19,7 +21,7 @@ function isActivePath(pathname: string, href: string): boolean {
 }
 
 /** Site header: logo, main navigation, official-site button and the mobile burger menu. */
-export function Header({ links = {} }: HeaderProps) {
+export function Header({ links = {}, extra }: HeaderProps) {
   const pathname = usePathname() || '/';
   const official = links.official || '';
   const menuToggle = useRef<HTMLInputElement>(null);
@@ -84,10 +86,13 @@ export function Header({ links = {} }: HeaderProps) {
             الموقع الرسمي ↗
           </a>
         ) : null}
-        <label className="burger sketch" htmlFor="menu-toggle">
-          <Icon name="menu" size={26} />
-          <span className="visually-hidden">القائمة</span>
-        </label>
+        <div className="site-header__tools">
+          {extra}
+          <label className="burger sketch" htmlFor="menu-toggle">
+            <Icon name="menu" size={26} />
+            <span className="visually-hidden">القائمة</span>
+          </label>
+        </div>
       </div>
       <div className="rule" />
       <div className="mmenu container">

@@ -7,7 +7,9 @@ import { isThumbnailKey, thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { SaveButton } from '@/features/saved';
 import { NewBadge } from './NewBadge.client';
+import { toSaved } from '../lib/to-saved';
 
 /** One opportunity in a list, grid or related-opportunities section. */
 export function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
@@ -41,6 +43,7 @@ export function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
           {type.label}
         </span>
       </div>
+      <SaveButton item={toSaved(opportunity)} />
 
       <div className="opp-card__body">
         <div className="opp-card__topline">
