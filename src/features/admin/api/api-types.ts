@@ -1,4 +1,4 @@
-import type { CollectionName, SiteSettings, YoutubeSettings } from '@/shared/types/domain';
+import type { CollectionName, Lesson, SiteSettings, YoutubeSettings } from '@/shared/types/domain';
 import type { AuditEntry, Proposal, PublicAiToken, TokenPermissions } from '@/shared/types/ai';
 
 /** An item as the admin list shows it (any collection). */
@@ -9,6 +9,8 @@ export type AdminOverview = {
   thumbnailStorage: 'supabase' | 'local' | 'unconfigured';
   youtubeChannelInEnv: boolean;
   collections: Record<CollectionName, { total: number; published: number; fresh: number }>;
+  /** month and year are null until the periods migration has counted a visit. */
+  pulse: { visitors: number; today: number; month: number | null; year: number | null } | null;
   ai?: { enabled: boolean; tokens: number; pending: number };
 };
 
@@ -21,6 +23,13 @@ export type YoutubePreview = {
   channelTitle: string;
   isShort: boolean | null;
   mode: YoutubeSettings['mode'];
+};
+
+export type PlaylistImport = {
+  lessons: Lesson[];
+  source: 'api' | 'feed' | 'video';
+  partial: boolean;
+  warning?: string;
 };
 
 export type TokenList = { items: PublicAiToken[]; mcpUrl: string; enabled: boolean };

@@ -1,0 +1,177 @@
+/* Courses: the list and the video timeline. */
+.course-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 44px 8px;
+}
+.course-head__back {
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.course-head p {
+  max-width: 660px;
+}
+.course-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.course-card__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  object-fit: cover;
+}
+.course-card .btn {
+  margin-top: auto;
+}
+.course-progress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 26px;
+  font: 700 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.course-progress__bar {
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+}
+.course-progress__bar span {
+  display: block;
+  inline-size: var(--progress, 0%);
+  block-size: 100%;
+  background: #16a34a;
+  transition: inline-size 0.4s var(--ease);
+}
+.timeline {
+  display: grid;
+  gap: 28px;
+}
+.timeline__item {
+  position: relative;
+  padding-inline-start: 68px;
+}
+/* The path between two stations. */
+.timeline__item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 46px;
+  bottom: -28px;
+  inset-inline-start: 21px;
+  border-inline-start: 4px dashed var(--blue);
+}
+.timeline__item[data-done='true']:not(:last-child)::before {
+  border-inline-start: 4px solid #16a34a;
+}
+.timeline__node {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold);
+  font: 800 18px/1 var(--font-display);
+}
+.timeline__item[data-done='true'] .timeline__node {
+  background: #bbf7d0;
+}
+.lesson {
+  --fill: var(--white);
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 22px;
+  padding: 18px;
+}
+.lesson__media {
+  align-self: start;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--ink);
+}
+.lesson__media iframe,
+.lesson__media img,
+.lesson__media button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.lesson__media img {
+  object-fit: cover;
+}
+.lesson__media button {
+  position: relative;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.lesson__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: auto;
+  border: var(--bw) solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+}
+.lesson__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.lesson__body .cluster {
+  margin-top: auto;
+}
+.lesson__done {
+  cursor: pointer;
+}
+@media (max-width: 720px) {
+  .lesson {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .timeline__item {
+    padding-inline-start: 46px;
+  }
+  .timeline__node {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+  .timeline__item:not(:last-child)::before {
+    top: 34px;
+    inset-inline-start: 15px;
+  }
+}
+
+.lesson__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-weight: 600;
+}
+.lesson__stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

@@ -6,7 +6,9 @@ import { siteConfig } from '@/shared/config/site';
 import { isOpportunityType, taxonomy } from '@/shared/schema';
 import type { OpportunityType } from '@/shared/types/domain';
 import { buildBreadcrumbJsonLd, type JsonLdData } from '@/shared/seo/json-ld';
+import { CategoryArt } from '@/shared/ui/art/CategoryArt';
 import { JsonLd } from '@/shared/ui/JsonLd';
+import { PageHero } from '@/shared/ui/PageHero';
 import { CategoryNav } from '../components/CategoryNav';
 import { OpportunityList } from '../components/OpportunityList.client';
 import { categoryCopy } from '../lib/categories';
@@ -49,6 +51,10 @@ export async function OpportunityCategoryPage({ params }: { params: Promise<{ ty
   const data = await getPublicData();
   const opportunities = data.opportunities.filter((opportunity) => opportunity.type === type);
   const url = siteConfig.url + opportunityCategoryPath(type);
+  const counts: Record<string, number> = {};
+  for (const item of data.opportunities) {
+    if (item.status === 'open') counts[item.type] = (counts[item.type] || 0) + 1;
+  }
 
   return (
     <main id="main">
@@ -63,19 +69,21 @@ export async function OpportunityCategoryPage({ params }: { params: Promise<{ ty
       <section className="container section" style={{ paddingTop: 36 }}>
         <nav className="crumbs t-small" aria-label="مسار الصفحة">
           <Link href="/">الرئيسية</Link> / <Link href={opportunitiesPath}>الفرص</Link> /{' '}
-          <span>{style.label}</span>
+          <span className="crumbs__current">{style.label}</span>
         </nav>
-        <p className="t-eyebrow">الفرص</p>
-        <h1 className="t-h3">
-          <span className="mark">{copy.title}</span>
-        </h1>
-        <p className="t-body-lg muted" style={{ maxWidth: 640 }}>
-          {copy.description}
-        </p>
-        <div className="mt-2">
-          <CategoryNav active={type} />
-        </div>
-        <div className="mt-3">
+        <PageHero
+          eyebrow="الفرص"
+          title={<span className="mark">{copy.title}</span>}
+          lead={copy.description}
+          fill={style.bg}
+          stats={[
+            { label: 'مفتوحة دلوقتي', value: counts[type] || 0 },
+            { label: 'إجمالي المنشور', value: opportunities.length },
+          ]}
+          art={<CategoryArt type={type} accent={style.accent} />}
+        />
+        <CategoryNav active={type} counts={counts} />
+        <div>
           <OpportunityList
             key={type}
             opportunities={opportunities}

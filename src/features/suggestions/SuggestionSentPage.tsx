@@ -31,9 +31,14 @@ export function SuggestionSentPage() {
           <h1 className="t-h3" style={{ margin: '18px 0 8px' }}>
             وصلنا اقتراحك!
           </h1>
-          <p className="t-body-lg" style={{ marginBottom: 26 }}>
+          <p className="t-body-lg" style={{ marginBottom: 20 }}>
             شكرًا إنك ساعدتنا نحسّن المكان. بنقرأ كل اقتراح.
           </p>
+          <ol className="sent-steps">
+            <li data-done="true">وصلنا</li>
+            <li>هنقراه</li>
+            <li>لو ينفع، هتلاقيه في الموقع</li>
+          </ol>
           <div
             className="cluster"
             style={cssVars({ justifyContent: 'center', '--cluster': '18px' })}

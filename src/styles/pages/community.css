@@ -1,15 +1,43 @@
 /* Page layout: community. */
-.activity {
+.hero-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+#groups,
+#activities,
+#suggest {
+  scroll-margin-top: 20px;
+}
+/* Activities as a board: one column per state. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--gap);
+  align-items: start;
+}
+.board__col {
+  padding: 22px;
+}
+.board__col h3 {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 18px 0;
-  border-bottom: 2px dashed var(--line-soft);
+  justify-content: space-between;
+  margin: 0 0 14px;
 }
-.activity:last-child {
-  border-bottom: 0;
+.board__col ul {
+  display: grid;
+  gap: 10px;
 }
-.activity .t-h4 {
-  flex: 1;
-  margin: 0;
+.board__col li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--white);
+}
+#groups {
+  padding-top: 40px;
 }

@@ -1,9 +1,13 @@
 'use client';
 
+import type { ImageAspect } from '@/shared/lib/thumbnails';
+
 interface PendingThumbnail {
   blob: Blob;
   /** The key currently stored on the record, used only for editor state. */
   previousKey: string;
+  /** The output aspect carried to the upload route. */
+  aspect: ImageAspect;
   /** Set after a successful upload, so a retry never uploads the same image twice. */
   uploadedKey?: string;
 }
@@ -34,8 +38,13 @@ export class ThumbnailUploadError extends Error {
 }
 
 /** Keeps a cropped image in the browser until the opportunity form is saved. */
-export function registerPendingThumbnail(token: string, blob: Blob, previousKey = ''): void {
-  pending.set(token, { blob, previousKey });
+export function registerPendingThumbnail(
+  token: string,
+  blob: Blob,
+  previousKey = '',
+  aspect: ImageAspect = '16:9',
+): void {
+  pending.set(token, { blob, previousKey, aspect });
 }
 
 export function discardPendingThumbnail(token: string): void {
@@ -55,6 +64,7 @@ async function upload(
   if (item.uploadedKey) return item.uploadedKey;
   const form = new FormData();
   form.append('file', item.blob, 'opportunity-thumbnail.webp');
+  form.append('aspect', item.aspect);
 
   return new Promise<string>((resolve, reject) => {
     const request = new XMLHttpRequest();

@@ -9,3 +9,4 @@ node_modules/
 next-env.d.ts
 tsconfig.tsbuildinfo
 graphify-out/
+docs/screenshots/

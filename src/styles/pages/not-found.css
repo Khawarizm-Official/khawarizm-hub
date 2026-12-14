@@ -5,3 +5,29 @@
   display: inline-block;
   padding-inline: 24px;
 }
+.lost-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+.lost-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.lost-links a:hover {
+  background: var(--gold);
+}
+.lost-links svg {
+  width: 30px;
+  height: 30px;
+}

@@ -36,12 +36,21 @@ export const env = {
   get sessionSecret(): string | undefined {
     return process.env.SESSION_SECRET;
   },
+  /** Optional: lets the courses import read whole playlists (more than the 15 of the RSS feed). */
+  get youtubeApiKey(): string | undefined {
+    // A pasted value often carries quotes or spaces, which Google rejects as an invalid key.
+    return process.env.YOUTUBE_API_KEY?.trim().replace(/^["']+|["']+$/g, '') || undefined;
+  },
   get youtubeChannelId(): string | undefined {
     return process.env.YOUTUBE_CHANNEL_ID;
   },
   /** Comma-separated extra origins that may call the MCP endpoint from a browser. */
   get mcpAllowedOrigins(): string {
     return process.env.MCP_ALLOWED_ORIGINS || '';
+  },
+  /** Optional comma-separated host suffixes allowed for MCP file downloads. */
+  get mcpFileHosts(): string {
+    return process.env.MCP_FILE_HOSTS || '';
   },
   /** When `1`, the MCP token may be passed as `?token=` instead of a Bearer header. */
   get mcpAllowUrlToken(): boolean {

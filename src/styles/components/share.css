@@ -1,0 +1,63 @@
+/* Shared opportunity link and share panel. */
+.copy-link-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.copy-link {
+  min-inline-size: 116px;
+  min-height: 40px;
+}
+.copy-link--icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 48px;
+  min-inline-size: 48px;
+  block-size: 48px;
+  padding: 0;
+}
+.copy-link__fallback {
+  inline-size: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink);
+  font: 400 13px/22px var(--font-mono);
+}
+.share-box {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.share-box h2 {
+  margin-top: 3px;
+}
+.share-box__whatsapp {
+  --fill: var(--c-green);
+  min-height: 44px;
+}
+.share-box__secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.share-box__secondary .btn {
+  min-height: 40px;
+}
+
+@media (max-width: 820px) {
+  .share-box__secondary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .share-box__secondary > * {
+    inline-size: 100%;
+  }
+  .share-box__secondary .copy-link-wrap .copy-link {
+    inline-size: 100%;
+  }
+}

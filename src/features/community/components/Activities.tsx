@@ -1,5 +1,5 @@
 import { fmtDate } from '@/shared/lib/dates';
-import { isPlaceholder, safeUrl } from '@/shared/lib/format';
+import { arabicNumber, isPlaceholder, safeUrl } from '@/shared/lib/format';
 import type { Activity, ActivityStatus } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 
@@ -19,26 +19,43 @@ export function Activities({ activities = [] }: { activities?: Activity[] }) {
       </div>
     );
   }
+  // One column per state, so what is running now is never buried under what ended.
+  const columns = (Object.keys(STATUS) as ActivityStatus[])
+    .map((key) => ({
+      key,
+      ...STATUS[key],
+      items: activities.filter((activity) => (STATUS[activity.status] ? activity.status : 'active') === key),
+    }))
+    .filter((column) => column.items.length);
   return (
-    <div className="card sketch mt-3" style={{ padding: '10px 28px' }}>
-      {activities.map((activity) => {
-        const status = STATUS[activity.status] || STATUS.active;
-        return (
-          <div className="activity" key={activity.id}>
-            <span className={`chip bg-${status.bg}`}>{status.label}</span>
-            <h3 className="t-h4">
-              {activity.url ? <a href={safeUrl(activity.url)}>{activity.title}</a> : activity.title}
-            </h3>
-            {activity.date ? (
-              isPlaceholder(activity.date) ? (
-                <span className="placeholder">{activity.date}</span>
-              ) : (
-                <span className="muted">{fmtDate(activity.date)}</span>
-              )
-            ) : null}
-          </div>
-        );
-      })}
+    <div className="board mt-3">
+      {columns.map((column) => (
+        <section className={`board__col card sketch fill-${column.bg}`} key={column.key}>
+          <h3 className="t-h4">
+            {column.label} <span className="chip chip--sm">{arabicNumber(column.items.length)}</span>
+          </h3>
+          <ul>
+            {column.items.map((activity) => (
+              <li key={activity.id}>
+                <b>
+                  {activity.url ? (
+                    <a href={safeUrl(activity.url)}>{activity.title}</a>
+                  ) : (
+                    activity.title
+                  )}
+                </b>
+                {activity.date ? (
+                  isPlaceholder(activity.date) ? (
+                    <span className="placeholder">{activity.date}</span>
+                  ) : (
+                    <span className="muted">{fmtDate(activity.date)}</span>
+                  )
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

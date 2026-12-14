@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { hasLink } from '@/shared/lib/format';
 import { Icon } from '@/shared/ui/Icon';
 
 export function HowToFollow({ youtubeUrl }: { youtubeUrl: string }) {
@@ -18,9 +19,11 @@ export function HowToFollow({ youtubeUrl }: { youtubeUrl: string }) {
           </span>
           <h3 className="t-h4 card__title">تابع القناة</h3>
           <p className="muted mt-1">الإعلان بينزل على يوتيوب.</p>
-          <a className="btn btn--light sketch mt-2" href={youtubeUrl}>
-            افتح القناة ↗
-          </a>
+          {hasLink(youtubeUrl) ? (
+            <a className="btn btn--light sketch mt-2" href={youtubeUrl}>
+              افتح القناة ↗
+            </a>
+          ) : null}
         </article>
         <article className="card sketch fill-green lift" style={{ padding: 26 }}>
           <span className="icon-tile sketch">

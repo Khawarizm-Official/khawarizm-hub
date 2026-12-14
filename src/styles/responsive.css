@@ -23,7 +23,6 @@
     display: block;
   }
   .split,
-  .band,
   .steps,
   .site-footer__top {
     flex-direction: column;
@@ -48,14 +47,8 @@
   .site-footer__brand {
     grid-column: 1/-1;
   }
-  .filters__search {
-    flex-wrap: wrap;
-  }
-  .filters__row {
-    align-items: flex-start;
-  }
-  .activity {
-    flex-wrap: wrap;
+  .crumbs__current {
+    max-width: 42vw;
   }
   .big-404 {
     font-size: 110px;

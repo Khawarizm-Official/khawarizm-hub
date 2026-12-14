@@ -1,49 +1,56 @@
 import { getPublicData } from '@/server/content/public-data';
-import { cssVars } from '@/shared/lib/css-vars';
-import { Icon } from '@/shared/ui/Icon';
+import { getLiveCourses } from '@/server/youtube/live-courses';
+import { getChannelStats } from '@/server/youtube/stats';
+import { hasLink } from '@/shared/lib/format';
+import { taxonomy } from '@/shared/schema';
+import { CategoryArt } from '@/shared/ui/art/CategoryArt';
+import { ChannelStats } from '@/shared/ui/ChannelStats';
+import { PageHero } from '@/shared/ui/PageHero';
 import { Courses } from './components/Courses';
 import { HowToFollow } from './components/HowToFollow';
+import { hasTimeline } from './course-model';
 
-/** /courses: "coming soon" banner, how to follow, and the courses we are preparing. */
+/** /courses: every learning path; "how to follow" shows until the first timeline is published. */
 export async function CoursesPage() {
   const data = await getPublicData();
+  const [live, stats] = await Promise.all([getLiveCourses(), getChannelStats()]);
   const youtubeUrl = data.settings.links.youtube || '#';
+  // Ready paths first; the admin's own order is kept within each group.
+  const courses = [...live].sort((a, b) => Number(hasTimeline(b)) - Number(hasTimeline(a)));
+  const ready = courses.some(hasTimeline);
   return (
     <main id="main">
-      <section className="container section" style={{ paddingTop: 52 }}>
-        <div className="card sketch fill-blue pad-xl split" style={{ padding: 44 }}>
-          <div className="stack" style={cssVars({ '--stack': '14px' })}>
-            <span className="chip bg-yellow">قريبًا</span>
-            <h1 className="t-h2">
-              الكورسات{' '}
-              <span className="mark" style={{ background: '#fff' }}>
-                جاية
-              </span>{' '}
-              على الـ Hub
-            </h1>
-            <p className="t-body-lg">
-              هنشغّل الكورسات والامتحانات هنا في تحديث جاي، من غير ما تحتاج تسجل.
-            </p>
-          </div>
-          <div
-            className="sketch fill-yellow hatch cluster"
-            style={{ height: 230, justifyContent: 'center', gap: 24, flex: 1 }}
-          >
-            <Icon name="book" size={90} stroke={1.6} />
-            <Icon name="code" size={70} stroke={1.8} />
-          </div>
-        </div>
+      <section className="container" style={{ paddingTop: 36 }}>
+        <PageHero
+          eyebrow="من غير تسجيل"
+          title={
+            <>
+              مسارات <span className="mark">التعلّم</span>
+            </>
+          }
+          lead="كل كورس تايم لاين: الفيديوهات بالترتيب، وتحت كل واحد هو بيشرح إيه."
+          fill="purple"
+          stats={[
+            { label: 'كورس', value: courses.length },
+            {
+              label: 'فيديو مشروح',
+              value: courses.reduce((sum, course) => sum + (course.lessons?.length || 0), 0),
+            },
+          ]}
+          art={<CategoryArt type="course" accent={taxonomy.types.course.accent} />}
+        >
+          {hasLink(youtubeUrl) ? (
+            <a className="btn sketch mt-2" href={youtubeUrl}>
+              تابع القناة ↗
+            </a>
+          ) : null}
+        </PageHero>
+        <ChannelStats stats={stats} />
       </section>
-
-      <HowToFollow youtubeUrl={youtubeUrl} />
-
-      <section className="container section--tight">
-        <p className="t-eyebrow">اللي جاي</p>
-        <h2 className="t-h3">
-          بنجهّز <span className="mark">إيه؟</span>
-        </h2>
-        <Courses courses={data.courses} />
+      <section className="container section--tight" aria-label="الكورسات">
+        <Courses courses={courses} />
       </section>
+      {ready ? null : <HowToFollow youtubeUrl={youtubeUrl} />}
     </main>
   );
 }

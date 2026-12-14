@@ -6,6 +6,14 @@ import type { Opportunity } from '@/shared/types/domain';
 const LATEST_COUNT = 3;
 
 export function LatestOpportunities({ opportunities }: { opportunities: Opportunity[] }) {
+  const active = opportunities.filter((opportunity) => opportunity.status !== 'ended');
+  // Anything already shown under "closing soon" is not repeated while others exist.
+  const fresh = active.filter(
+    (opportunity) =>
+      !(opportunity.status === 'open' && opportunity.daysLeft !== undefined && opportunity.daysLeft <= 7),
+  );
+  const visible = fresh.length >= LATEST_COUNT ? fresh : active.length ? active : opportunities;
+
   return (
     <section className="container section--tight">
       <div className="cluster between section-head" style={{ alignItems: 'flex-end' }}>
@@ -22,7 +30,7 @@ export function LatestOpportunities({ opportunities }: { opportunities: Opportun
           كل الفرص ←
         </Link>
       </div>
-      <OpportunityList opportunities={opportunities} limit={LATEST_COUNT} />
+      <OpportunityList opportunities={visible} limit={LATEST_COUNT} />
     </section>
   );
 }

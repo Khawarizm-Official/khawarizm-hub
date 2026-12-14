@@ -14,6 +14,13 @@ export function collectFormValues(
     if (!element) continue;
     if (field.type === 'bool') {
       values[field.key] = (element as HTMLInputElement).checked;
+    } else if (field.type === 'lessons') {
+      try {
+        const parsed: unknown = JSON.parse(element.value);
+        values[field.key] = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        values[field.key] = [];
+      }
     } else if (field.type === 'images') {
       try {
         const parsed = JSON.parse(element.value);

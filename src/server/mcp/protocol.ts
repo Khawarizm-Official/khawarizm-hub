@@ -12,7 +12,7 @@ export const SERVER_INSTRUCTIONS = [
   'Leave absent sections empty instead of inventing placeholders. Use empty arrays for eligibility, benefits and steps when the source gives no such information.',
   'Deadlines: set deadlineStatus to date only with a confirmed YYYY-MM-DD deadline. Otherwise leave deadline empty and use not_announced (the source says no deadline is published), unknown (could not be verified), rolling (applications accepted continuously) or none (no fixed deadline). Never guess a date and never treat a missing deadline as expired.',
   'Use notes only for important information that is missing or unclear in the source (for example when the official page does not publish a deadline).',
-  'Images are optional. For each image, call prepare_opportunity_thumbnail, then upload_opportunity_thumbnail, and pass the returned key in thumbnail or gallery[]. Use an empty string or [] to remove images; omit those fields when updating unrelated fields so existing images are preserved.',
+  'Images are optional. To add one, call upload_opportunity_thumbnail (pass a chat file as "image"), then put the returned key in thumbnail (16:9 only) or gallery[] (16:9 or 1:1). Use "" or [] to remove images; omit these fields in unrelated updates.',
   'Write Arabic copy (clear, friendly, and free of marketing filler). Publishing may be restricted: unpublished items are drafts that the owner reviews, and some changes wait in an approval queue.',
 ];
 
@@ -65,6 +65,7 @@ export interface McpTool {
   description: string;
   inputSchema: JsonSchema;
   annotations?: McpToolAnnotations;
+  _meta?: Record<string, unknown>;
 }
 
 export const objectSchema = (

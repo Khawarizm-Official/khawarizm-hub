@@ -38,5 +38,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: OPPORTUNITY_PRIORITY,
     };
   });
-  return [...pages, ...categories, ...opportunities];
+  const courses: MetadataRoute.Sitemap = data.courses
+    .filter((course) => course.lessons?.length)
+    .map((course) => ({
+      url: siteConfig.url + '/courses/' + encodeURIComponent(course.id),
+      changeFrequency: 'weekly',
+      priority: CATEGORY_PRIORITY,
+    }));
+  return [...pages, ...categories, ...opportunities, ...courses];
 }

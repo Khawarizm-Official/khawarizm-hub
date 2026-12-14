@@ -1,15 +1,18 @@
 import { ToolError } from '@/server/ai';
 import * as content from '@/server/content/content-service';
+import { downloadImage } from '@/server/media/remote-image';
 import { prepareThumbnail, storeThumbnail } from '@/server/media/thumbnail-storage';
 import {
   THUMBNAIL_MAX_INPUT_BYTES,
   isThumbnailKey,
   thumbnailPublicPath,
+  type ImageAspect,
 } from '@/shared/lib/thumbnails';
 import type { AiToken } from '@/server/ai/types';
 import { denied, type ToolContext } from './collection-tools';
 
 type Args = Record<string, unknown>;
+type ImageFit = 'cover' | 'contain';
 
 const MAX_BASE64_LENGTH = Math.ceil((THUMBNAIL_MAX_INPUT_BYTES * 4) / 3) + 1024;
 
@@ -32,24 +35,75 @@ function decodeImageBase64(value: unknown): Buffer {
   return bytes;
 }
 
-/** Prepares a 16:9 WebP image and returns it as a portable base64 payload. */
+function imageAspect(value: unknown): ImageAspect {
+  if (value == null) return '16:9';
+  if (value === '16:9' || value === '1:1') return value;
+  throw new ToolError('aspect must be 16:9 or 1:1.');
+}
+
+function imageFit(value: unknown, fallback: ImageFit): ImageFit {
+  if (value == null) return fallback;
+  if (value === 'cover' || value === 'contain') return value;
+  throw new ToolError('fit must be cover or contain.');
+}
+
+function chatImageFile(value: unknown): { downloadUrl: string; fileId: string } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ToolError('The image file is invalid.');
+  }
+  const file = value as Record<string, unknown>;
+  const downloadUrl = typeof file.download_url === 'string' ? file.download_url.trim() : '';
+  const fileId = typeof file.file_id === 'string' ? file.file_id.trim() : '';
+  if (!downloadUrl || !fileId) throw new ToolError('The image file is invalid.');
+  return { downloadUrl, fileId };
+}
+
+async function processImage(bytes: Uint8Array, aspect: ImageAspect, fit: ImageFit) {
+  try {
+    return await prepareThumbnail(bytes, { aspect, fit });
+  } catch {
+    throw new ToolError('The image could not be processed.');
+  }
+}
+
+/** Prepares a WebP image and returns it as a portable base64 payload. */
 export async function prepareThumbnailTool(args: Args) {
-  const prepared = await prepareThumbnail(decodeImageBase64(args.image_base64));
+  const aspect = imageAspect(args.aspect);
+  const fit = imageFit(args.fit, 'cover');
+  const prepared = await processImage(decodeImageBase64(args.image_base64), aspect, fit);
   return {
     status: 'prepared',
     contentType: prepared.contentType,
     width: prepared.width,
     height: prepared.height,
+    aspect,
+    fit,
     bytes: prepared.bytes.length,
     image_base64: prepared.bytes.toString('base64'),
     instructions:
-      'Pass image_base64 from this result to upload_opportunity_thumbnail, then pass the returned key to thumbnail or gallery[] in create_opportunity or update_opportunity.',
+      'Pass image_base64 from this result to upload_opportunity_thumbnail with the same aspect and fit, then pass the returned key to thumbnail or gallery[] in create_opportunity or update_opportunity.',
   };
 }
 
-/** Uploads a prepared or raw image and returns the storage key to associate with a record. */
+/** Uploads a chat file, prepared image, or raw image and returns its storage key. */
 export async function uploadThumbnailTool(args: Args) {
-  const prepared = await prepareThumbnail(decodeImageBase64(args.image_base64));
+  const hasFile = args.image !== undefined && args.image !== null;
+  const hasBase64 = args.image_base64 !== undefined && args.image_base64 !== null;
+  if (hasFile === hasBase64) {
+    throw new ToolError('Provide exactly one of image or image_base64.');
+  }
+
+  const aspect = imageAspect(args.aspect);
+  const fit = hasFile ? imageFit(args.fit, 'contain') : imageFit(args.fit, 'cover');
+  let bytes: Buffer;
+  if (hasFile) {
+    const file = chatImageFile(args.image);
+    bytes = await downloadImage(file.downloadUrl);
+  } else {
+    bytes = decodeImageBase64(args.image_base64);
+  }
+
+  const prepared = await processImage(bytes, aspect, fit);
   const stored = await storeThumbnail(prepared);
   return {
     status: 'uploaded',
@@ -58,6 +112,8 @@ export async function uploadThumbnailTool(args: Args) {
     contentType: stored.contentType,
     width: stored.width,
     height: stored.height,
+    aspect,
+    fit,
     bytes: stored.bytes.length,
     instructions:
       'Associate this key with thumbnail or gallery[]. Use an empty string or [] to remove images and omit those fields to preserve existing images.',

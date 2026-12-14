@@ -22,7 +22,7 @@ export const groups = defineCollection<Group>({
     { id: 'publish', label: 'الترتيب والنشر', icon: 'eye' },
   ],
   fields: [
-    textField('title', 'اسم الجروب', { group: 'basic', required: true, max: 120 }),
+    textField('title', 'اسم الجروب', { group: 'basic', width: 'full', required: true, max: 120 }),
     textareaField('description', 'وصف', { group: 'basic', max: 400 }),
     textField('members', 'عدد الأعضاء (نص)', { group: 'basic', width: 'half', max: 30 }),
     urlField('whatsappUrl', 'رابط واتساب', { group: 'links', width: 'half' }),

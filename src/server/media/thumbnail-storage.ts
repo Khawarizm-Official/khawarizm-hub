@@ -10,9 +10,11 @@ import {
   THUMBNAIL_MAX_STORED_BYTES,
   THUMBNAIL_MIME_TYPES,
   THUMBNAIL_WIDTH,
+  SQUARE_SIZE,
   isThumbnailKey,
   mimeTypeForImage,
   thumbnailContentType,
+  type ImageAspect,
 } from '@/shared/lib/thumbnails';
 
 /* Opportunity thumbnails live in a private Supabase Storage bucket. The browser only sees the
@@ -32,6 +34,11 @@ export interface PreparedThumbnail {
 export interface StoredThumbnail extends PreparedThumbnail {
   key: string;
   url: string;
+}
+
+export interface PrepareThumbnailOptions {
+  aspect?: ImageAspect;
+  fit?: 'cover' | 'contain';
 }
 
 export type ThumbnailStorageMode = 'supabase' | 'local' | 'unconfigured';
@@ -113,32 +120,56 @@ async function ensureBucket(): Promise<void> {
   }
 }
 
-function newThumbnailKey(): string {
-  return `opportunities/${Date.now().toString(36)}-${randomUUID().slice(0, 12)}.webp`;
+function newThumbnailKey(square: boolean): string {
+  const suffix = square ? '-sq' : '';
+  return `opportunities/${Date.now().toString(36)}-${randomUUID().slice(0, 12)}${suffix}.webp`;
 }
 
-/** Crops, resizes and compresses an uploaded image to the site's 16:9 WebP format. */
-export async function prepareThumbnail(input: Uint8Array): Promise<PreparedThumbnail> {
+/** Crops, resizes and compresses an uploaded image to the requested WebP format. */
+export async function prepareThumbnail(
+  input: Uint8Array,
+  options: PrepareThumbnailOptions = {},
+): Promise<PreparedThumbnail> {
   if (!input.length || input.length > THUMBNAIL_MAX_INPUT_BYTES) {
     throw new Error('invalid_thumbnail_size');
   }
   const detected = mimeTypeForImage(input);
   if (!detected) throw new Error('invalid_thumbnail_type');
 
-  const source = sharp(input, { failOn: 'error', animated: false }).rotate();
-  let output = await source
-    .clone()
-    .resize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, { fit: 'cover', position: 'centre' })
-    .webp({ quality: STORAGE_QUALITIES[0], effort: 4 })
-    .toBuffer();
+  const aspect = options.aspect || '16:9';
+  const width = aspect === '1:1' ? SQUARE_SIZE : THUMBNAIL_WIDTH;
+  const height = aspect === '1:1' ? SQUARE_SIZE : THUMBNAIL_HEIGHT;
+  const decoded = sharp(input, { failOn: 'error', animated: false }).rotate();
+  const metadata = await decoded.metadata();
+  if (!metadata.width || !metadata.height) throw new Error('invalid_thumbnail_type');
 
-  for (const quality of STORAGE_QUALITIES.slice(1)) {
-    if (output.length <= THUMBNAIL_MAX_STORED_BYTES) break;
-    output = await source
+  const source = options.fit === 'contain' ? decoded.flatten({ background: '#FBF6EA' }) : decoded;
+  const targetRatio = width / height;
+  const sourceRatio = metadata.autoOrient.width / metadata.autoOrient.height;
+  const nearlySameRatio = Math.abs(sourceRatio - targetRatio) / targetRatio <= 0.02;
+  const fit = options.fit === 'contain' && nearlySameRatio ? 'cover' : options.fit || 'cover';
+
+  let background = { r: 251, g: 246, b: 234, alpha: 1 };
+  if (fit === 'contain') {
+    const pixel = await source
       .clone()
-      .resize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, { fit: 'cover', position: 'centre' })
+      .extract({ left: 0, top: 0, width: 1, height: 1 })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    background = { r: pixel.data[0], g: pixel.data[1], b: pixel.data[2], alpha: 1 };
+  }
+
+  const render = (quality: number) =>
+    source
+      .clone()
+      .resize(width, height, { fit, position: 'centre', background })
       .webp({ quality, effort: 4 })
       .toBuffer();
+
+  let output = await render(STORAGE_QUALITIES[0]);
+  for (const quality of STORAGE_QUALITIES.slice(1)) {
+    if (output.length <= THUMBNAIL_MAX_STORED_BYTES) break;
+    output = await render(quality);
   }
   if (output.length > THUMBNAIL_MAX_STORED_BYTES) {
     throw new Error('thumbnail_too_large');
@@ -146,14 +177,14 @@ export async function prepareThumbnail(input: Uint8Array): Promise<PreparedThumb
   return {
     bytes: output,
     contentType: 'image/webp',
-    width: THUMBNAIL_WIDTH,
-    height: THUMBNAIL_HEIGHT,
+    width,
+    height,
   };
 }
 
 /** Stores an already prepared thumbnail under a fresh, non-guessable key. */
 export async function storeThumbnail(prepared: PreparedThumbnail): Promise<StoredThumbnail> {
-  const key = newThumbnailKey();
+  const key = newThumbnailKey(prepared.width === prepared.height);
   if (!useLocalStorage) {
     assertStorageReady();
     await ensureBucket();

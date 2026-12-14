@@ -2,7 +2,24 @@
 .field {
   margin-bottom: 18px;
 }
+.form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 11px 8px 12px 9px;
+  background: color-mix(in srgb, var(--c-yellow) 34%, var(--white));
+  color: var(--ink);
+  font: 600 var(--fs-small) / var(--lh-small) var(--font-ui);
+}
+.form-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
 .field > label,
+.field > legend,
 .field > .label {
   display: block;
   margin-bottom: 8px;
@@ -37,4 +54,62 @@
   min-width: 0;
   outline: 0;
   color: var(--ink);
+}
+.search:focus-within {
+  outline: 3px solid var(--blue);
+  outline-offset: 8px;
+  border-radius: 14px;
+}
+fieldset.field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.field__count {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font: 400 var(--fs-label)/var(--lh-label) var(--font-body);
+}
+/* What are you sending: three big choices. */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.kinds input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.kinds label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 16px 8px 16px 10px;
+  background: var(--white);
+  cursor: pointer;
+  text-align: center;
+}
+.kinds label b {
+  font: 700 var(--fs-btn)/var(--lh-btn) var(--font-ui);
+}
+.kinds label small {
+  color: var(--ink-soft);
+  font: 400 var(--fs-label)/var(--lh-label) var(--font-body);
+}
+.kinds input:checked + label {
+  background: var(--gold);
+  box-shadow: -4px 4px 0 var(--ink);
+}
+.kinds input:checked + label small {
+  color: var(--ink);
+}
+.kinds input:focus-visible + label {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }

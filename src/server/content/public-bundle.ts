@@ -1,5 +1,5 @@
 import type { RawPublicBundle, StoredItem } from '@/server/db/types';
-import { effectiveStatus } from '@/shared/lib/dates';
+import { daysLeft as daysUntilDeadline, effectiveStatus, today } from '@/shared/lib/dates';
 import { byDate, byOrder, rank } from '@/shared/lib/sort';
 import { isThumbnailKey } from '@/shared/lib/thumbnails';
 import type {
@@ -35,7 +35,11 @@ function buildCore(raw: RawPublicBundle | null | undefined, options: BundleOptio
     if (url) links[key as keyof LinkSettings] = url;
   }
   const { announcement } = settings;
-  const compare = options.opportunityOrder === 'featured' ? rank : byDate;
+  const compare: (a: Opportunity, b: Opportunity) => number =
+    options.opportunityOrder === 'featured'
+      ? (a, b) =>
+          Number(a.status === 'ended') - Number(b.status === 'ended') || rank(a, b)
+      : byDate;
   return {
     links,
     announcement: announcement.enabled && announcement.text ? announcement : null,
@@ -43,10 +47,12 @@ function buildCore(raw: RawPublicBundle | null | undefined, options: BundleOptio
     opportunities: publishedItems<Opportunity>(raw?.opportunities)
       .map((opportunity) => {
         const current = effectiveStatus(opportunity, options.today);
+        const remaining =
+          current.status === 'ended' ? undefined : daysUntilDeadline(current, options.today);
         const gallery = Array.isArray(opportunity.gallery)
           ? opportunity.gallery.filter((key) => isThumbnailKey(String(key)))
           : [];
-        return { ...current, gallery: [...new Set(gallery)].slice(0, 6) };
+        return { ...current, daysLeft: remaining, gallery: [...new Set(gallery)].slice(0, 6) };
       })
       .sort(compare),
     courses: publishedItems<Course>(raw?.courses).sort(byOrder),
@@ -55,11 +61,11 @@ function buildCore(raw: RawPublicBundle | null | undefined, options: BundleOptio
   };
 }
 
-/** Bundle for `GET /api/public`. "Today" is the UTC date, as the API always did. */
+/** Bundle for `GET /api/public`. "Today" is the current date in Cairo. */
 export function buildApiBundle(raw: RawPublicBundle | null | undefined): PublicApiBundle {
   const core = buildCore(raw, {
     opportunityOrder: 'newest',
-    today: new Date().toISOString().slice(0, 10),
+    today: today(),
   });
   return {
     settings: { links: core.links, announcement: core.announcement },

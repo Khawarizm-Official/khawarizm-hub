@@ -9,11 +9,23 @@ import path from 'node:path';
 import { createPostgrestMock } from './mock-postgrest';
 import { buildApiBundle } from '@/server/content/public-bundle';
 import type { RawPublicBundle } from '@/server/db/types';
+import {
+  downloadImage,
+  type ImageTransport,
+  type RemoteImageResponse,
+} from '@/server/media/remote-image';
 import { parseFeed, parseVideoId } from '@/server/youtube';
 
 // Test responses are asserted at runtime, so their shape is deliberately loose.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
+interface CallOptions {
+  cookie?: boolean;
+  csrf?: boolean;
+  /** Defaults to the API origin; `null` omits Origin and a string sends a custom origin. */
+  origin?: string | null;
+  userAgent?: string;
+}
 const PORT = 3900 + Math.floor(Math.random() * 90),
   BASE = 'http://localhost:' + PORT,
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
@@ -58,15 +70,12 @@ const stop = () => {
 };
 let cookie = '',
   n = 0;
-const call = async (
-  m: string,
-  p: string,
-  body?: Json,
-  o: { cookie?: boolean; csrf?: boolean } = {},
-) => {
+const call = async (m: string, p: string, body?: Json, o: CallOptions = {}) => {
   const h: Record<string, string> = { 'Content-Type': 'application/json' };
   if (o.cookie !== false && cookie) h.Cookie = cookie;
   if (o.csrf !== false && m !== 'GET') h['X-Hub-Admin'] = '1';
+  if (o.origin !== null) h.Origin = o.origin || BASE;
+  if (o.userAgent) h['User-Agent'] = o.userAgent;
   const r = await fetch(BASE + '/api' + p, {
     method: m,
     headers: h,
@@ -74,7 +83,8 @@ const call = async (
   });
   const sc = r.headers.get('set-cookie');
   if (sc && /hub_admin=[^;]/.test(sc)) cookie = sc.split(';')[0];
-  return { s: r.status, j: await r.json().catch(() => ({})) };
+  const j = await r.json().catch(() => ({}));
+  return { s: r.status, j, r };
 };
 const ok = (name: string, fn: () => Promise<unknown>) =>
   fn().then(
@@ -87,6 +97,21 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       process.exitCode = 1;
     },
   );
+const fakeImageResponse = (
+  status: number,
+  body: Uint8Array[],
+  headers: Record<string, string> = {},
+): RemoteImageResponse => ({
+  status,
+  headers: {
+    get(name) {
+      return headers[name.toLowerCase()] ?? null;
+    },
+  },
+  body: (async function* () {
+    for (const chunk of body) yield chunk;
+  })(),
+});
 (async () => {
   for (let i = 0; i < 40; i++) {
     try {
@@ -100,6 +125,66 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const r = await call('GET', '/public');
     assert.equal(r.s, 200);
     assert.equal(r.j.opportunities.length, 0);
+  });
+  await ok('remote image download: success and size limit', async () => {
+    const previousHosts = process.env.MCP_FILE_HOSTS;
+    process.env.MCP_FILE_HOSTS = '';
+    try {
+      const successTransport: ImageTransport = async () =>
+        fakeImageResponse(200, [Buffer.from('image-bytes')], { 'content-length': '11' });
+      assert.deepEqual(
+        await downloadImage('https://cdn.example.com/opportunity.png', successTransport),
+        Buffer.from('image-bytes'),
+      );
+
+      const headerLimit: ImageTransport = async () =>
+        fakeImageResponse(200, [], { 'content-length': String(8 * 1024 * 1024 + 1) });
+      await assert.rejects(
+        downloadImage('https://cdn.example.com/large.png', headerLimit),
+        /larger than 8 MB/,
+      );
+
+      const streamLimit: ImageTransport = async () =>
+        fakeImageResponse(200, [Buffer.alloc(8 * 1024 * 1024 + 1)]);
+      await assert.rejects(
+        downloadImage('https://cdn.example.com/large.png', streamLimit),
+        /larger than 8 MB/,
+      );
+    } finally {
+      if (previousHosts === undefined) delete process.env.MCP_FILE_HOSTS;
+      else process.env.MCP_FILE_HOSTS = previousHosts;
+    }
+  });
+  await ok('remote image download: unsafe URLs and redirects are rejected', async () => {
+    const previousHosts = process.env.MCP_FILE_HOSTS;
+    process.env.MCP_FILE_HOSTS = '';
+    try {
+      const unusedTransport: ImageTransport = async () => {
+        throw new Error('transport should not be called');
+      };
+      for (const url of [
+        'http://cdn.example.com/image.png',
+        'https://127.0.0.1/image.png',
+        'https://169.254.169.254/latest/meta-data',
+        'https://localhost/image.png',
+      ]) {
+        await assert.rejects(downloadImage(url, unusedTransport), /not allowed|not valid/);
+      }
+
+      let requests = 0;
+      const redirectTransport: ImageTransport = async () => {
+        requests++;
+        return fakeImageResponse(302, [], { location: 'https://127.0.0.1/private.png' });
+      };
+      await assert.rejects(
+        downloadImage('https://cdn.example.com/image.png', redirectTransport),
+        /not allowed/,
+      );
+      assert.equal(requests, 1);
+    } finally {
+      if (previousHosts === undefined) delete process.env.MCP_FILE_HOSTS;
+      else process.env.MCP_FILE_HOSTS = previousHosts;
+    }
   });
   await ok('admin routes need a session', async () =>
     assert.equal((await call('GET', '/admin/opportunities')).s, 401),
@@ -126,6 +211,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     ),
   );
   let adminThumbnailKey: Json;
+  let adminSquareThumbnailKey: Json;
   await ok('admin thumbnail upload + public media proxy', async () => {
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -147,11 +233,50 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const result = (await upload.json()) as Json;
     adminThumbnailKey = result.key;
     assert.ok(result.key.startsWith('opportunities/'));
+    assert.equal(result.width, 1200);
+    assert.equal(result.height, 675);
     assert.equal(result.storage, BACKEND === 'mock' ? 'supabase' : 'local');
     assert.equal(result.uploadSession, uploadSession);
     const media = await fetch(BASE + result.url);
     assert.equal(media.status, 200);
     assert.equal(media.headers.get('content-type'), 'image/webp');
+  });
+  await ok('admin 1:1 image upload gets square dimensions and key suffix', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const form = new FormData();
+    form.append('file', new Blob([png], { type: 'image/png' }), 'square.png');
+    form.append('aspect', '1:1');
+    const upload = await fetch(BASE + '/api/admin/media/opportunity-thumbnails', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-Hub-Admin': '1' },
+      body: form,
+    });
+    assert.equal(upload.status, 201);
+    const result = (await upload.json()) as Json;
+    adminSquareThumbnailKey = result.key;
+    assert.equal(result.width, 1080);
+    assert.equal(result.height, 1080);
+    assert.match(result.key, /-sq\.webp$/);
+  });
+  await ok('square image key is refused as thumbnail and accepted in gallery', async () => {
+    const refused = await call('POST', '/admin/opportunities', {
+      title: 'صورة مربعة كغلاف',
+      type: 'grant',
+      thumbnail: adminSquareThumbnailKey,
+    });
+    assert.equal(refused.s, 422);
+    assert.equal(refused.j.fields.thumbnail, 'صورة الكارت لازم تكون 16:9');
+    const accepted = await call('POST', '/admin/opportunities', {
+      title: 'صورة مربعة في المعرض',
+      type: 'grant',
+      gallery: [adminSquareThumbnailKey],
+    });
+    assert.equal(accepted.s, 201);
+    assert.deepEqual(accepted.j.gallery, [adminSquareThumbnailKey]);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + accepted.j.id)).s, 200);
   });
   let id: Json;
   await ok('create opportunity (draft)', async () => {
@@ -167,7 +292,25 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.deepEqual(r.j.eligibility, ['شرط 1', 'شرط 2']);
     assert.deepEqual(r.j.gallery, [adminThumbnailKey]);
     assert.equal(r.j.published, false);
+    assert.equal(r.j.publishedAt, undefined);
     id = r.j.id;
+  });
+  await ok('publishedAt is recorded once on create and is never replaced', async () => {
+    const created = await call('POST', '/admin/opportunities', {
+      title: 'فرصة منشورة مباشرة',
+      type: 'grant',
+      published: true,
+    });
+    assert.equal(created.s, 201);
+    assert.ok(created.j.publishedAt);
+    assert.ok(Number.isFinite(Date.parse(created.j.publishedAt)));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const updated = await call('PUT', '/admin/opportunities/' + created.j.id, {
+      title: 'فرصة منشورة مباشرة - بعد التحديث',
+    });
+    assert.equal(updated.s, 200);
+    assert.equal(updated.j.publishedAt, created.j.publishedAt);
+    assert.equal((await call('DELETE', '/admin/opportunities/' + created.j.id)).s, 200);
   });
   await ok('validation: bad type / bad url / missing title', async () => {
     assert.equal((await call('POST', '/admin/opportunities', { title: 'x', type: 'zzz' })).s, 422);
@@ -247,7 +390,9 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     assert.equal((await call('GET', '/public')).j.opportunities.length, 0),
   );
   await ok('publish -> public; expired open -> ended; gallery normalization', async () => {
-    assert.equal((await call('PUT', '/admin/opportunities/' + id, { published: true })).s, 200);
+    const published = await call('PUT', '/admin/opportunities/' + id, { published: true });
+    assert.equal(published.s, 200);
+    assert.ok(published.j.publishedAt);
     const o = (await call('GET', '/public')).j.opportunities;
     assert.equal(o.length, 1);
     assert.equal(o[0].status, 'ended');
@@ -265,6 +410,7 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       gallery: [...six, six[0], six[1]],
     });
     assert.equal(expanded.s, 200);
+    assert.equal(expanded.j.publishedAt, published.j.publishedAt);
     assert.deepEqual(expanded.j.gallery, six);
     assert.deepEqual((await call('GET', '/public')).j.opportunities[0].gallery, six);
     // An empty list removes every extra image.
@@ -330,6 +476,124 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
         'opportunities/legacy-6.webp',
       ],
     );
+  });
+  const pulseVisitorA = 'a'.repeat(24);
+  const pulseVisitorB = 'b'.repeat(24);
+  const pulseVisitorBot = 'c'.repeat(24);
+  const pulseShareId = 's'.repeat(12);
+  const pulsePost = (path: string, body: Json, options: CallOptions = {}) =>
+    call('POST', path, body, { cookie: false, csrf: false, ...options });
+  await ok('pulse: POSTs require same origin and validate visitor ids', async () => {
+    const visit = { vid: pulseVisitorA };
+    assert.equal((await pulsePost('/pulse/visit', visit, { origin: null })).s, 403);
+    assert.equal(
+      (await pulsePost('/pulse/visit', visit, { origin: 'https://evil.example' })).s,
+      403,
+    );
+    assert.equal((await pulsePost('/pulse/visit', { vid: 'too-short' })).s, 422);
+  });
+  await ok('pulse: visitor numbers are stable and sequential', async () => {
+    const first = await pulsePost('/pulse/visit', { vid: pulseVisitorA });
+    assert.equal(first.s, 200);
+    assert.equal(first.j.number, 1);
+    assert.equal(first.j.fresh, true);
+    assert.equal(first.j.today, 1);
+    assert.equal(first.j.rank, 1);
+
+    const repeated = await pulsePost('/pulse/visit', { vid: pulseVisitorA });
+    assert.equal(repeated.s, 200);
+    assert.equal(repeated.j.number, 1);
+    assert.equal(repeated.j.fresh, false);
+    assert.equal(repeated.j.today, 1);
+    assert.equal(repeated.j.rank, 1);
+
+    const stats = await call('GET', '/pulse/stats', undefined, { cookie: false });
+    assert.deepEqual(stats.j, { today: 1, month: 1, year: 1 });
+
+    const second = await pulsePost('/pulse/visit', { vid: pulseVisitorB });
+    assert.equal(second.s, 200);
+    assert.equal(second.j.number, 2);
+    assert.equal(second.j.fresh, true);
+    assert.equal(second.j.today, 2);
+  });
+  await ok('pulse: view, share and open count once per actor', async () => {
+    for (const vid of [pulseVisitorA, pulseVisitorA, pulseVisitorB]) {
+      const event = await pulsePost('/pulse/event', { vid, type: 'view', id });
+      assert.equal(event.s, 200);
+    }
+    for (const vid of [pulseVisitorA, pulseVisitorA, pulseVisitorB]) {
+      const event = await pulsePost('/pulse/event', { vid, type: 'share', id });
+      assert.equal(event.s, 200);
+    }
+    for (const vid of [pulseVisitorA, pulseVisitorA, pulseVisitorB]) {
+      const event = await pulsePost('/pulse/open', {
+        vid,
+        sid: pulseShareId,
+        id,
+      });
+      assert.equal(event.s, 200);
+    }
+
+    const proof = await call('GET', '/pulse/opportunity/' + id);
+    assert.equal(proof.s, 200);
+    assert.equal(proof.j.views, 2);
+    assert.equal(proof.j.sharers, 2);
+    assert.match(proof.r.headers.get('cache-control') || '', /s-maxage=60/);
+
+    const mine = await call('GET', '/pulse/mine?sid=' + pulseShareId);
+    assert.equal(mine.s, 200);
+    assert.equal(mine.j.opens, 2);
+    assert.equal(mine.r.headers.get('cache-control'), 'no-store');
+  });
+  await ok('pulse: unpublished opportunity ids and malformed share ids are refused', async () => {
+    const draft = await call('POST', '/admin/opportunities', {
+      title: 'مسودة النبض',
+      type: 'grant',
+      deadlineStatus: 'none',
+    });
+    assert.equal(draft.s, 201);
+    assert.equal(draft.j.published, false);
+    const event = await pulsePost('/pulse/event', {
+      vid: pulseVisitorA,
+      type: 'view',
+      id: draft.j.id,
+    });
+    assert.equal(event.s, 404);
+    assert.equal((await call('GET', '/pulse/opportunity/' + draft.j.id)).s, 404);
+    assert.equal(
+      (
+        await pulsePost('/pulse/open', {
+          vid: pulseVisitorA,
+          sid: 'bad',
+          id,
+        })
+      ).s,
+      422,
+    );
+    assert.equal((await call('DELETE', '/admin/opportunities/' + draft.j.id)).s, 200);
+  });
+  await ok('pulse: bot traffic is accepted but never counted', async () => {
+    const botVisit = await pulsePost(
+      '/pulse/visit',
+      { vid: pulseVisitorBot },
+      { userAgent: 'Googlebot/2.1' },
+    );
+    assert.equal(botVisit.s, 200);
+    assert.deepEqual(botVisit.j, { ok: true });
+    const botEvent = await pulsePost(
+      '/pulse/event',
+      { vid: pulseVisitorBot, type: 'view', id },
+      { userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+    );
+    assert.equal(botEvent.s, 200);
+    assert.deepEqual(botEvent.j, { ok: true });
+
+    const proof = await call('GET', '/pulse/opportunity/' + id);
+    assert.equal(proof.j.views, 2);
+    assert.equal(proof.j.sharers, 2);
+    const overview = (await call('GET', '/admin/overview')).j;
+    assert.equal(overview.pulse.visitors, 2);
+    assert.equal(overview.pulse.today, 2);
   });
   await ok('opportunities: internship/job + missing deadline status + notes', async () => {
     const internship = await call('POST', '/admin/opportunities', {
@@ -632,6 +896,13 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     const listed = (await rpc(draftsTok, 'tools/list')).j.result.tools as Json[];
     const createTool = listed.find((t) => t.name === 'create_opportunity');
     const updateTool = listed.find((t) => t.name === 'update_opportunity');
+    const uploadTool = listed.find((t) => t.name === 'upload_opportunity_thumbnail');
+    assert.deepEqual(uploadTool._meta['openai/fileParams'], ['image']);
+    assert.equal(uploadTool.inputSchema.required.length, 0);
+    assert.equal(
+      uploadTool.inputSchema.properties.image.properties.additionalProperties,
+      undefined,
+    );
     for (const t of [createTool, updateTool]) {
       assert.deepEqual(t.inputSchema.properties.type.enum, [
         'grant',
@@ -690,6 +961,40 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
     });
     assert.ok(!uploaded.err, uploaded.text);
     assert.ok(uploaded.data.key.startsWith('opportunities/'));
+    assert.equal(uploaded.data.width, 1200);
+    assert.equal(uploaded.data.height, 675);
+
+    const squareUploaded = await tool(draftsTok, 'upload_opportunity_thumbnail', {
+      image_base64: png,
+      aspect: '1:1',
+    });
+    assert.ok(!squareUploaded.err, squareUploaded.text);
+    assert.equal(squareUploaded.data.width, 1080);
+    assert.equal(squareUploaded.data.height, 1080);
+    assert.match(squareUploaded.data.key, /-sq\.webp$/);
+    const squareAsThumbnail = await tool(draftsTok, 'create_opportunity', {
+      title: 'مربعة كغلاف',
+      type: 'grant',
+      thumbnail: squareUploaded.data.key,
+    });
+    assert.ok(squareAsThumbnail.err);
+    const squareAsGallery = await tool(draftsTok, 'create_opportunity', {
+      title: 'مربعة في المعرض',
+      type: 'grant',
+      gallery: [squareUploaded.data.key],
+    });
+    assert.ok(!squareAsGallery.err, squareAsGallery.text);
+    assert.deepEqual(squareAsGallery.data.item.gallery, [squareUploaded.data.key]);
+    await call('DELETE', '/admin/opportunities/' + squareAsGallery.data.item.id);
+
+    const neitherImage = await tool(draftsTok, 'upload_opportunity_thumbnail', {});
+    assert.ok(neitherImage.err);
+    const bothImages = await tool(draftsTok, 'upload_opportunity_thumbnail', {
+      image: { download_url: 'https://cdn.example.com/image.png', file_id: 'file-1' },
+      image_base64: png,
+    });
+    assert.ok(bothImages.err);
+
     const created = await tool(draftsTok, 'create_opportunity', {
       title: 'فرصة بصورة',
       type: 'grant',
@@ -1223,6 +1528,106 @@ const ok = (name: string, fn: () => Promise<unknown>) =>
       assert.equal((await fetch(BASE + '/api/public')).headers.get('etag'), e1);
     },
   );
+  await ok('pulse: ephemeral storage disables pulse without breaking the site', async () => {
+    const disabledPort = PORT + 200;
+    const disabledBase = 'http://localhost:' + disabledPort;
+    const disabledServer = spawn(
+      process.execPath,
+      ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+      {
+        cwd: root,
+        env: Object.assign({}, env, {
+          PORT: String(disabledPort),
+          VERCEL: '1',
+          SUPABASE_URL: '',
+          SUPABASE_SERVICE_ROLE_KEY: '',
+          SUPABASE_SECRET_KEY: '',
+          NEXT_PUBLIC_SUPABASE_URL: '',
+        }),
+      },
+    );
+    try {
+      for (let i = 0; i < 40; i++) {
+        try {
+          await fetch(disabledBase + '/');
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+      }
+      const response = await fetch(disabledBase + '/api/pulse/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: disabledBase },
+        body: JSON.stringify({ vid: pulseVisitorA }),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { disabled: true });
+    } finally {
+      disabledServer.kill();
+    }
+  });
+  await ok('pulse: a missing database migration degrades to disabled', async () => {
+    const missingPort = PORT + 300;
+    const missingMockPort = PORT + 400;
+    const missingBase = 'http://localhost:' + missingPort;
+    const missingKey = 'sb_secret_missing_pulse_migration';
+    const missingMock = createPostgrestMock(missingMockPort, missingKey, {
+      pulseRpcs: false,
+    });
+    const missingServer = spawn(
+      process.execPath,
+      ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+      {
+        cwd: root,
+        env: Object.assign({}, env, {
+          PORT: String(missingPort),
+          SUPABASE_URL: 'http://localhost:' + missingMockPort,
+          SUPABASE_SERVICE_ROLE_KEY: missingKey,
+          SUPABASE_SECRET_KEY: '',
+          NEXT_PUBLIC_SUPABASE_URL: '',
+        }),
+      },
+    );
+    try {
+      for (let i = 0; i < 40; i++) {
+        try {
+          await fetch(missingBase + '/');
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+      }
+      const response = await fetch(missingBase + '/api/pulse/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: missingBase },
+        body: JSON.stringify({ vid: pulseVisitorA }),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { disabled: true });
+    } finally {
+      missingServer.kill();
+      missingMock.close();
+    }
+  });
+  await ok('courses: lessons are validated, cleaned and published with the course', async () => {
+    const lesson = { videoId: 'dQw4w9WgXcQ', title: 'الدرس الأول', note: 'مقدمة', extra: 'x' };
+    const created = await call('POST', '/admin/courses', {
+      title: 'كورس اختبار',
+      published: true,
+      lessons: [lesson, lesson],
+    });
+    assert.equal(created.s, 201);
+    assert.deepEqual(created.j.lessons, [
+      { videoId: lesson.videoId, title: lesson.title, note: lesson.note },
+    ]);
+    const bad = await call('PUT', '/admin/courses/' + created.j.id, {
+      lessons: [{ videoId: 'bad', title: 'x' }],
+    });
+    assert.equal(bad.s, 422);
+    const invalid = await call('POST', '/admin/youtube/playlist', { url: 'not a link' });
+    assert.equal(invalid.s, 400);
+    assert.equal((await call('DELETE', '/admin/courses/' + created.j.id)).s, 200);
+  });
   await ok('health: round-trips the database', async () => {
     const r = await call('GET', '/health');
     assert.equal(r.s, 200);

@@ -4,6 +4,7 @@ import type { AiToken, AuditEntry, Proposal } from '@/server/ai/types';
 import { env } from '@/server/config/env';
 import type { CollectionName } from '@/shared/types/domain';
 import { createFileDriver } from './file-driver';
+import { createPulseStore } from './pulse';
 import { createSupabaseDriver } from './supabase-driver';
 import type {
   DbDriver,
@@ -291,6 +292,8 @@ async function ping(): Promise<true> {
   return true;
 }
 
+const pulse = createPulseStore(driver, remote);
+
 export const db = {
   mode,
   remote,
@@ -308,5 +311,6 @@ export const db = {
   rateLimit,
   publicBundle,
   collectionCounts,
+  pulse,
   ping,
 };

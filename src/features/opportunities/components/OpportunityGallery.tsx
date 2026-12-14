@@ -1,5 +1,6 @@
 import Image from 'next/image';
-import { thumbnailPublicPath } from '@/shared/lib/thumbnails';
+import { arabicNumber } from '@/shared/lib/format';
+import { isSquareKey, thumbnailPublicPath } from '@/shared/lib/thumbnails';
 
 /** Optional extra images, kept out of the hero so the cover stays clear and scannable. */
 export function OpportunityGallery({ title, images }: { title: string; images: string[] }) {
@@ -18,22 +19,34 @@ export function OpportunityGallery({ title, images }: { title: string; images: s
         </span>
       </header>
       <div className="opp-gallery__grid">
-        {images.map((key, index) => (
-          <figure
-            className={
-              'opp-gallery__item' +
-              (images.length > 2 && index === 0 ? ' opp-gallery__item--wide' : '')
-            }
-            key={key}
-          >
-            <Image
-              src={thumbnailPublicPath(key)}
-              alt={`صورة إضافية ${index + 1} لفرصة ${title}`}
-              fill
-              sizes="(max-width: 720px) 100vw, (max-width: 1100px) 50vw, 760px"
-            />
-          </figure>
-        ))}
+        {images.map((key, index) => {
+          const square = isSquareKey(key);
+          const src = thumbnailPublicPath(key);
+          return (
+            <figure
+              className={
+                'opp-gallery__item' +
+                (square ? ' opp-gallery__item--square' : '') +
+                (!square && images.length > 2 && index === 0 ? ' opp-gallery__item--wide' : '')
+              }
+              key={key}
+            >
+              <a
+                href={src}
+                target="_blank"
+                rel="noopener"
+                aria-label={`افتح الصورة ${arabicNumber(index + 1)} بالحجم الكامل`}
+              >
+                <Image
+                  src={src}
+                  alt={`صورة إضافية ${arabicNumber(index + 1)} لفرصة ${title}`}
+                  fill
+                  sizes="(max-width: 720px) 100vw, (max-width: 1100px) 50vw, 760px"
+                />
+              </a>
+            </figure>
+          );
+        })}
       </div>
     </section>
   );

@@ -32,6 +32,7 @@ export const suggestions = defineCollection<Suggestion>({
     selectField('status', 'الحالة', {
       group: 'handling',
       options: { new: 'جديد', read: 'اتقرا', done: 'اتنفذ' },
+      ui: 'segmented',
       default: 'new',
     }),
   ],

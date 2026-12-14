@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { fmtDate } from '@/shared/lib/dates';
+import { hasLink } from '@/shared/lib/format';
 import type { YoutubeVideo } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 
@@ -13,7 +14,7 @@ interface YouTubeCardProps {
 }
 
 /** Click-to-play facade: the thumbnail first, the privacy-friendly player only after a click. */
-export function YouTubeCard({ video, channelUrl = '#' }: YouTubeCardProps) {
+export function YouTubeCard({ video, channelUrl = '' }: YouTubeCardProps) {
   const [playing, setPlaying] = useState(false);
 
   if (!video || !VIDEO_ID_PATTERN.test(video.id || '')) {
@@ -23,9 +24,11 @@ export function YouTubeCard({ video, channelUrl = '#' }: YouTubeCardProps) {
           <Icon name="play" size={90} stroke={3} />
         </div>
         <p className="placeholder">[آخر فيديو يظهر هنا بعد ربط القناة]</p>
-        <a className="more" href={channelUrl}>
-          افتح القناة ↗
-        </a>
+        {hasLink(channelUrl) ? (
+          <a className="more" href={channelUrl}>
+            افتح القناة ↗
+          </a>
+        ) : null}
       </div>
     );
   }

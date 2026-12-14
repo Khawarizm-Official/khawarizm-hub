@@ -5,13 +5,14 @@ import { ApiError, NO_STORE, fail, jsonResponse } from './http';
 import { adminCollections } from './routes/admin-collections';
 import * as adminAi from './routes/admin-ai';
 import { adminOverview } from './routes/admin-overview';
-import { getSettingsRoute, previewYoutube, putSettings } from './routes/admin-settings';
+import { getSettingsRoute, importPlaylist, previewYoutube, putSettings } from './routes/admin-settings';
 import { getSessionRoute, login, logout } from './routes/auth';
 import { getHealth } from './routes/health';
 import * as oauth from './routes/oauth';
 import { postSuggestion } from './routes/suggestions';
 import { getLatestVideoRoute, getPublic } from './routes/public';
 import { getOpportunityThumbnail, uploadOpportunityThumbnail } from './routes/media';
+import * as pulse from './routes/pulse';
 
 /* The whole API in one table. `*` as a method matches any method; a trailing `/*` in a path
    matches any remaining segments. Routes are tried in order, so specific ones come first.
@@ -43,6 +44,12 @@ const routes: Route[] = [
   { method: 'POST', path: '/api/oauth/token', handler: oauth.postToken },
   { method: 'OPTIONS', path: '/api/oauth/*', handler: oauth.oauthPreflight },
   { method: 'GET', path: '/api/public', handler: getPublic },
+  { method: 'POST', path: '/api/pulse/visit', handler: pulse.postPulseVisit },
+  { method: 'POST', path: '/api/pulse/event', handler: pulse.postPulseEvent },
+  { method: 'POST', path: '/api/pulse/open', handler: pulse.postPulseOpen },
+  { method: 'GET', path: '/api/pulse/opportunity/:id', handler: pulse.getPulseOpportunity },
+  { method: 'GET', path: '/api/pulse/mine', handler: pulse.getPulseMine },
+  { method: 'GET', path: '/api/pulse/stats', handler: pulse.getPulseStats },
   {
     method: 'GET',
     path: '/api/media/opportunity-thumbnails/*',
@@ -64,6 +71,7 @@ const routes: Route[] = [
   { method: 'GET', path: '/api/admin/settings', handler: getSettingsRoute, admin: true },
   { method: 'PUT', path: '/api/admin/settings', handler: putSettings, admin: true },
   { method: 'POST', path: '/api/admin/youtube/preview', handler: previewYoutube, admin: true },
+  { method: 'POST', path: '/api/admin/youtube/playlist', handler: importPlaylist, admin: true },
   { method: 'GET', path: '/api/admin/ai/tokens', handler: adminAi.listTokens, admin: true },
   { method: 'POST', path: '/api/admin/ai/tokens', handler: adminAi.createToken, admin: true },
   { method: 'PUT', path: '/api/admin/ai/tokens/:id', handler: adminAi.updateToken, admin: true },

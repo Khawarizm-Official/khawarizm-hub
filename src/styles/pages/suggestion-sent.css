@@ -2,3 +2,21 @@
 .narrow {
   max-width: 760px;
 }
+.sent-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.sent-steps li {
+  padding: 6px 16px;
+  border: 2px dashed var(--ink);
+  border-radius: 99px;
+  background: var(--white);
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.sent-steps li[data-done='true'] {
+  border-style: solid;
+  background: var(--gold);
+}

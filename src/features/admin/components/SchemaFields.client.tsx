@@ -41,8 +41,28 @@ export const SchemaFields = memo(function SchemaFields(props: SchemaFieldsProps)
   const { sections, fields } = props;
   if (!sections?.length) return <FieldGrid {...props} />;
   const firstId = sections[0].id;
+  const jump = (id: string) =>
+    document.getElementById('sec-' + id)?.closest('section')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
   return (
     <>
+      {sections.length > 2 ? (
+        <nav className="fjump" aria-label="أقسام الفورم">
+          {sections.map((section) => {
+            const members = fields.filter((field) => (field.group || firstId) === section.id);
+            if (!members.length) return null;
+            const bad = members.some((field) => props.errors[field.key]);
+            return (
+              <button type="button" key={section.id} data-bad={bad} onClick={() => jump(section.id)}>
+                {section.icon ? <Icon name={section.icon} size={16} /> : null}
+                {section.label}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
       {sections.map((section) => {
         const members = fields.filter((field) => (field.group || firstId) === section.id);
         if (!members.length) return null;

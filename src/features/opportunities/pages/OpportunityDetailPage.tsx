@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { OpportunityViewTracker } from '@/features/pulse';
+import { ActionBar, AfterApplyNudge, SharedArrival } from '@/features/share';
 import { getPublicData } from '@/server/content/public-data';
 import { opportunityCategoryPath } from '@/shared/config/categories';
 import { taxonomy } from '@/shared/schema';
@@ -32,6 +35,11 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
     <main id="main">
       <JsonLd data={buildOpportunityBreadcrumb(opportunity)} />
       <JsonLd data={buildOpportunityJsonLd(opportunity)} />
+      <OpportunityViewTracker opportunityId={opportunity.id} />
+      <Suspense fallback={null}>
+        <SharedArrival opportunity={opportunity} />
+      </Suspense>
+      <AfterApplyNudge opportunity={opportunity} />
       <section className="container opportunity-detail-page" id="detail">
         <nav className="crumbs t-small" aria-label="مسار الصفحة">
           <Link href="/">الرئيسية</Link> / <Link href="/opportunities">الفرص</Link>
@@ -41,7 +49,7 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
               <Link href={opportunityCategoryPath(opportunity.type)}>{style.label}</Link>
             </>
           ) : null}{' '}
-          / <span>{opportunity.title}</span>
+          / <span className="crumbs__current">{opportunity.title}</span>
         </nav>
         <OpportunityHeader opportunity={opportunity} />
         <div className="detail__layout">
@@ -65,6 +73,7 @@ export async function OpportunityDetailPage({ params }: { params: Promise<{ id: 
             </div>
           </div>
         ) : null}
+        <ActionBar opportunity={opportunity} />
       </section>
     </main>
   );

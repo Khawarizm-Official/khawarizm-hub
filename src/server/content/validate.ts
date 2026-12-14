@@ -1,6 +1,6 @@
 import { fail } from '@/server/api/http';
 import type { FieldDefinition } from '@/shared/schema';
-import { isThumbnailKey } from '@/shared/lib/thumbnails';
+import { isSquareKey, isThumbnailKey } from '@/shared/lib/thumbnails';
 
 /* Server-side validation and sanitizing driven by the schema. Unknown keys are dropped. */
 
@@ -59,6 +59,7 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
         throw new FieldError('الصورة لسه متحفظتش. دوس حفظ بعد القص.');
       }
       if (!isThumbnailKey(key)) throw new FieldError('مفتاح صورة غير صالح');
+      if (isSquareKey(key)) throw new FieldError('صورة الكارت لازم تكون 16:9');
       return key;
     }
     case 'images': {
@@ -80,6 +81,24 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
       }
       return unique;
     }
+    case 'lessons': {
+      if (!Array.isArray(value)) throw new FieldError('قائمة الفيديوهات غير صالحة');
+      const maxItems = field.maxItems || 200;
+      if (value.length > maxItems) throw new FieldError(`الحد ${maxItems} فيديو`);
+      const seen = new Set<string>();
+      return value.flatMap((entry) => {
+        const lesson = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+        const videoId = asText(lesson.videoId);
+        const title = asText(lesson.title);
+        const note = asText(lesson.note);
+        if (!/^[\w-]{11}$/.test(videoId)) throw new FieldError('في فيديو رابطه غير صالح');
+        if (!title || title.length > 200) throw new FieldError('كل فيديو محتاج عنوان (لحد ٢٠٠ حرف)');
+        if (note.length > 500) throw new FieldError('شرح الفيديو طويل (الحد ٥٠٠ حرف)');
+        if (seen.has(videoId)) return [];
+        seen.add(videoId);
+        return [{ videoId, title, note }];
+      });
+    }
     case 'date': {
       const date = asText(value);
       if (date && !DATE_PATTERN.test(date)) throw new FieldError('تاريخ غير صالح');
@@ -97,7 +116,7 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
 function emptyValueOf(field: FieldDefinition): unknown {
   if (field.defaultValue !== undefined) return field.defaultValue;
   if (field.type === 'bool') return false;
-  return field.type === 'lines' || field.type === 'images' ? [] : '';
+  return ['lines', 'images', 'lessons'].includes(field.type) ? [] : '';
 }
 
 const isEmpty = (value: unknown) =>

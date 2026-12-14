@@ -1,13 +1,16 @@
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
+import { SaveButton } from '@/features/saved';
+import { CopyLinkButton } from '@/features/share';
 import { categoryColorVars } from '@/shared/config/category-colors';
-import { formatDeadline } from '@/shared/lib/dates';
+import { daysLeftLabel, formatDeadline } from '@/shared/lib/dates';
 import { isPlaceholder } from '@/shared/lib/format';
 import { thumbnailPublicPath } from '@/shared/lib/thumbnails';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 import { opportunityDetailImages, opportunityHeroImage } from '../lib/opportunity-images';
+import { toSaved } from '../lib/to-saved';
 
 /** The detail-page hero: cover media beside the title and the one canonical facts block. */
 export function OpportunityHeader({ opportunity }: { opportunity: Opportunity }) {
@@ -54,6 +57,10 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
       <div className="opp-hero__body">
         <div className="cluster opp-hero__topline">
           {status ? <span className={'chip chip--sm' + statusClass}>{status}</span> : null}
+          <span className="cluster">
+            <SaveButton item={toSaved(opportunity)} label />
+            <CopyLinkButton opportunityId={opportunity.id} />
+          </span>
         </div>
         <h1 className="t-h3 opp-hero__title">{opportunity.title}</h1>
         {opportunity.org ? (
@@ -65,7 +72,12 @@ export function OpportunityHeader({ opportunity }: { opportunity: Opportunity })
 
         <dl className="opp-hero__meta">
           <div>
-            <dt>آخر موعد</dt>
+            <dt>
+              آخر موعد
+              {opportunity.daysLeft !== undefined ? (
+                <span className="chip chip--sm bg-coral">{daysLeftLabel(opportunity.daysLeft)}</span>
+              ) : null}
+            </dt>
             <dd>{formatDeadline(opportunity)}</dd>
           </div>
           <div>

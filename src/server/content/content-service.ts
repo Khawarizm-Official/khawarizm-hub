@@ -22,6 +22,16 @@ export const newId = (prefix: string) =>
 /** The suggestions inbox is admin-only, so changing it never needs a public cache purge. */
 const isPublicCollection = (name: CollectionName) => name !== 'suggestions';
 
+/** Records the first publication time for an opportunity and never replaces it later. */
+function withPublishedAt(
+  name: CollectionName,
+  item: StoredItem,
+  timestamp: string,
+): StoredItem {
+  if (name !== 'opportunities' || item.published !== true || item.publishedAt) return item;
+  return { ...item, publishedAt: timestamp };
+}
+
 /** Every private image key referenced by one stored opportunity. */
 function referencedImageKeys(item: StoredItem): string[] {
   const gallery = Array.isArray(item.gallery) ? item.gallery : [];
@@ -76,12 +86,17 @@ export async function get(name: CollectionName, id: string): Promise<StoredItem>
 export async function create(name: CollectionName, input: unknown): Promise<StoredItem> {
   const definition = collections[name];
   if (definition.noCreate) throw fail(405, 'not_allowed', 'Cannot create this item type here');
-  const item: StoredItem = {
-    id: newId(definition.prefix),
-    createdAt: now(),
-    updatedAt: now(),
-    ...cleanFields(definition.fields, input),
-  };
+  const timestamp = now();
+  const item = withPublishedAt(
+    name,
+    {
+      id: newId(definition.prefix),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      ...cleanFields(definition.fields, input),
+    },
+    timestamp,
+  );
   await db.put(name, item);
   if (isPublicCollection(name)) await purgePublicCache();
   return item;
@@ -95,11 +110,16 @@ export async function update(
   const definition = collections[name];
   const current = await get(name, id);
   const editableFields = definition.fields.filter((field) => !field.readonly);
-  const item: StoredItem = {
-    ...current,
-    ...cleanFields(editableFields, input, { partial: true }),
-    updatedAt: now(),
-  };
+  const timestamp = now();
+  const item = withPublishedAt(
+    name,
+    {
+      ...current,
+      ...cleanFields(editableFields, input, { partial: true }),
+      updatedAt: timestamp,
+    },
+    timestamp,
+  );
   await db.put(name, item);
   if (name === 'opportunities') {
     const oldKeys = referencedImageKeys(current);

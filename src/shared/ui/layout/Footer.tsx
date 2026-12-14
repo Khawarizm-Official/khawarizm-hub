@@ -4,6 +4,7 @@ import { footerColumns, type FooterLinkItem } from '@/shared/config/footer';
 import { siteConfig } from '@/shared/config/site';
 import { socialAccounts } from '@/shared/config/social';
 import { cssVars } from '@/shared/lib/css-vars';
+import { hasLink } from '@/shared/lib/format';
 import type { LinkSettings } from '@/shared/types/domain';
 import { Icon } from '../Icon';
 
@@ -26,7 +27,8 @@ interface FooterLinkProps {
 }
 
 function FooterLink({ link, links }: FooterLinkProps) {
-  const url = link.linkKey ? links[link.linkKey] || link.href : link.href;
+  const url = link.linkKey ? links[link.linkKey] || '' : link.href;
+  if (link.linkKey && !hasLink(url)) return null;
   if (url && url.startsWith('/')) {
     return (
       <Link className="site-footer__link" href={url}>
@@ -50,6 +52,7 @@ export function Footer({ links = {} }: FooterProps) {
   const year = new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(
     new Date().getFullYear(),
   );
+  const availableSocial = socialAccounts.filter((account) => hasLink(links[account.key]));
   return (
     <footer className="site-footer">
       <svg
@@ -66,18 +69,20 @@ export function Footer({ links = {} }: FooterProps) {
             <p className="hand-note">تابعنا عشان توصلك الفرص أول بأول</p>
             <p className="t-h3 site-footer__title">خليك قريب من الفرص</p>
           </div>
-          <div className="social">
-            {socialAccounts.map((account) => (
-              <a
-                className={`soc sketch fill-${account.fill}`}
-                key={account.key}
-                href={links[account.key] || '#'}
-                aria-label={account.label}
-              >
-                <Icon name={account.icon} size={26} />
-              </a>
-            ))}
-          </div>
+          {availableSocial.length ? (
+            <div className="social">
+              {availableSocial.map((account) => (
+                <a
+                  className={`soc sketch fill-${account.fill}`}
+                  key={account.key}
+                  href={links[account.key]}
+                  aria-label={account.label}
+                >
+                  <Icon name={account.icon} size={26} />
+                </a>
+              ))}
+            </div>
+          ) : null}
         </div>
         <div className="site-footer__cols">
           <div className="site-footer__brand">

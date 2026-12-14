@@ -45,9 +45,16 @@ export type Opportunity = ItemBase & {
   thumbnail: string;
   /** Optional extra private image keys shown in the detail-page gallery. */
   gallery?: string[];
+  /** ISO timestamp of the first publication; it is never replaced later. */
+  publishedAt?: string;
+  /** Whole days left until a confirmed deadline, derived for public site data. */
+  daysLeft?: number;
   featured: boolean;
   published: boolean;
 };
+
+/** One video of a course timeline. `note` is the short explanation shown under it. */
+export type Lesson = { videoId: string; title: string; note: string };
 
 export type Course = ItemBase & {
   title: string;
@@ -56,6 +63,13 @@ export type Course = ItemBase & {
   duration: string;
   description: string;
   url?: string;
+  /** YouTube playlist the lessons were imported from. */
+  playlistUrl?: string;
+  /** Lesson order against the playlist; unset means reversed (newest-first playlists). */
+  lessonOrder?: 'reverse' | 'playlist';
+  /** Unset means new playlist videos appear by themselves. */
+  autoSync?: 'auto' | 'manual';
+  lessons?: Lesson[];
   order: number;
   published: boolean;
 };

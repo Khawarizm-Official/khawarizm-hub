@@ -1,47 +1,67 @@
-import type { IconName } from '@/shared/icons';
+import Link from 'next/link';
+import { hasTimeline, levelLabels, videoCount } from '@/features/courses/course-model';
+import { hasLink } from '@/shared/lib/format';
+import type { Course } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { CodePlayground } from './CodePlayground.client';
 
-const SERVICES: { fill: string; icon: IconName; title: string; text: string; wide?: boolean }[] = [
-  {
-    fill: 'blue',
-    icon: 'code',
-    title: 'محتوى برمجة',
-    text: 'شرح وفيديوهات برمجة بالعربي.',
-    wide: true,
-  },
-  { fill: 'yellow', icon: 'book', title: 'عمل كورسات', text: 'تصميم وتقديم كورسات برمجة.' },
-  {
-    fill: 'purple',
-    icon: 'clock',
-    title: 'كورسات وامتحانات — قريبًا',
-    text: 'هنشغلها على الـ Hub في تحديث جاي.',
-  },
-];
-
-export function Services() {
+/** What Khawarizm makes, tried rather than listed: run some code, then pick a course path. */
+export function Services({ channelUrl, courses }: { channelUrl: string; courses: Course[] }) {
+  const shelf = courses.slice(0, 3);
   return (
-    <section className="container section--tight">
-      <p className="t-eyebrow">خدماتنا</p>
-      <h2 className="t-h3">
-        بنقدم <span className="mark">إيه؟</span>
-      </h2>
-      <p className="t-body-lg muted" style={{ maxWidth: 640 }}>
-        برمجة وتعليم بالعربي.
-      </p>
-      <div className="grid grid--3 mt-3">
-        {SERVICES.map((service) => (
-          <div
-            key={service.title}
-            className={`card sketch fill-${service.fill} lift${service.wide ? ' pad-lg' : ''}`}
-            style={{ padding: 26 }}
-          >
-            <span className="icon-tile sketch">
-              <Icon name={service.icon} size={28} />
-            </span>
-            <h3 className="t-h4 card__title">{service.title}</h3>
-            <p className="muted">{service.text}</p>
-          </div>
-        ))}
+    <section className="container section--tight" aria-labelledby="services-title">
+      <div className="cluster between section-head">
+        <div>
+          <p className="t-eyebrow">مش بس فرص</p>
+          <h2 className="t-h3" id="services-title">
+            بنتعلّم برمجة <span className="mark">بالعربي</span>
+          </h2>
+        </div>
+        {hasLink(channelUrl) ? (
+          <a className="btn btn--light sketch" href={channelUrl}>
+            اتفرّج على القناة ↗
+          </a>
+        ) : null}
+      </div>
+      <div className="learn">
+        <CodePlayground />
+        <div className="learn__side">
+          <article className="card sketch fill-yellow learn__shelf">
+            <h3 className="t-h4">كمّل من هنا</h3>
+            {shelf.length ? (
+              <ol className="trail">
+                {shelf.map((course) => (
+                  <li key={course.id}>
+                    <Link href={hasTimeline(course) ? '/courses/' + course.id : '/courses'}>
+                      <b>{course.title}</b>
+                      <small>
+                        {levelLabels[course.level]}
+                        {' · '}
+                        {hasTimeline(course)
+                          ? videoCount(course)
+                          : course.status === 'soon'
+                            ? 'قريبًا'
+                            : 'متاح'}
+                      </small>
+                      <span aria-hidden="true">←</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">الكورسات بتتجهز، وكل فيديو هيبقى معاه شرح.</p>
+            )}
+            <Link className="btn btn--light btn--sm sketch" href="/courses">
+              كل الكورسات ←
+            </Link>
+          </article>
+          <article className="learn__soon">
+            <Icon name="clock" size={22} />
+            <p>
+              <b>امتحانات على الـ Hub</b> — جاية في تحديث قريب.
+            </p>
+          </article>
+        </div>
       </div>
     </section>
   );

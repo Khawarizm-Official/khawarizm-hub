@@ -2,6 +2,10 @@ import { getPublicData } from '@/server/content/public-data';
 import { cssVars } from '@/shared/lib/css-vars';
 import type { IconName } from '@/shared/icons';
 import { Icon } from '@/shared/ui/Icon';
+import { taxonomy } from '@/shared/schema';
+import { CategoryArt } from '@/shared/ui/art/CategoryArt';
+import { PageHero } from '@/shared/ui/PageHero';
+import { CategoryTiles } from '@/features/home/sections/CategoryTiles';
 
 interface OfficialCardProps {
   fill: string;
@@ -38,14 +42,18 @@ export async function AboutPage() {
   const links = data.settings.links;
   return (
     <main id="main">
-      <section className="container section" style={{ paddingTop: 52 }}>
-        <p className="t-eyebrow">عن خوارزم</p>
-        <h1 className="t-h3">
-          خوارزم <span className="mark">وخدماتنا</span>
-        </h1>
-        <p className="t-body-lg muted" style={{ maxWidth: 640 }}>
-          التفاصيل الرسمية عن فريقنا وخدماتنا على موقع خوارزم الرسمي.
-        </p>
+      <section className="container section" style={{ paddingTop: 36 }}>
+        <PageHero
+          eyebrow="عن خوارزم"
+          title={
+            <>
+              خوارزم <span className="mark">وخدماتنا</span>
+            </>
+          }
+          lead="فريق بيجمع الفرص وبيعمل محتوى برمجة بالعربي. التفاصيل الرسمية على موقع خوارزم."
+          fill="green"
+          art={<CategoryArt type="internship" accent={taxonomy.types.internship.accent} />}
+        />
         <div className="grid grid--2 mt-3" style={cssVars({ '--gap': '36px' })}>
           <OfficialCard
             fill="blue"
@@ -65,6 +73,14 @@ export async function AboutPage() {
           />
         </div>
       </section>
+
+      <section className="container section--tight">
+        <p className="t-eyebrow">هنا في الـ Hub</p>
+        <h2 className="t-h3">
+          هتلاقي <span className="mark">إيه؟</span>
+        </h2>
+      </section>
+      <CategoryTiles opportunities={data.opportunities} />
 
       <section className="container section--tight">
         <p className="t-eyebrow">الفرق</p>

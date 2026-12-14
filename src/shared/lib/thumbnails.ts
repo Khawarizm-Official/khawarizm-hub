@@ -1,21 +1,22 @@
 /** Opportunity card images: 16:9, optional, stored as a storage key (never a raw URL). */
 
+export type ImageAspect = '16:9' | '1:1';
+
 export const THUMBNAIL_BUCKET = 'opportunity-thumbnails';
 export const THUMBNAIL_MEDIA_PREFIX = '/api/media/opportunity-thumbnails';
 export const THUMBNAIL_ASPECT = 16 / 9;
 export const THUMBNAIL_WIDTH = 1200;
 export const THUMBNAIL_HEIGHT = 675;
+export const SQUARE_SIZE = 1080;
 export const THUMBNAIL_MAX_INPUT_BYTES = 8 * 1024 * 1024;
 export const THUMBNAIL_MAX_STORED_BYTES = 280 * 1024;
 export const THUMBNAIL_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif';
-export const THUMBNAIL_MIME_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-] as const;
+export const THUMBNAIL_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 
 const KEY_PATTERN = /^[a-z0-9][a-z0-9/_-]{0,160}\.(webp|jpg|jpeg|png)$/;
+
+/** True when a storage key was produced for a 1:1 image. */
+export const isSquareKey = (key: string): boolean => /-sq\.(webp|jpg|jpeg|png)$/.test(key);
 
 /** True for a storage object key we are willing to persist or serve. */
 export function isThumbnailKey(value: string): boolean {

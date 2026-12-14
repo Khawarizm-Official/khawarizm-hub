@@ -205,29 +205,43 @@ export function AdminApp() {
                   <span className="brand__name">لوحة التحكم</span>
                 </a>
                 <nav className="adm__nav" aria-label="أقسام لوحة التحكم">
-                  {ADMIN_NAV.map((item) => {
-                    const count =
-                      item.view === 'suggestions'
-                        ? badges.suggestions
-                        : item.view === 'ai'
-                          ? badges.ai
-                          : 0;
-                    return (
-                      <button
-                        type="button"
-                        className="adm__link"
-                        key={item.view}
-                        aria-current={view === item.view ? 'page' : undefined}
-                        onClick={() => go(item.view)}
-                      >
-                        <Icon name={item.icon} size={20} />
-                        <span>{item.label}</span>
-                        <b className="badge" hidden={!count}>
-                          {count}
-                        </b>
-                      </button>
-                    );
-                  })}
+                  {ADMIN_NAV.map((group) => (
+                    <div
+                      className="adm__group"
+                      key={group.id}
+                      role="group"
+                      aria-label={group.label || undefined}
+                    >
+                      {group.label ? (
+                        <span className="adm__label" aria-hidden="true">
+                          {group.label}
+                        </span>
+                      ) : null}
+                      {group.items.map((item) => {
+                        const count =
+                          item.view === 'suggestions'
+                            ? badges.suggestions
+                            : item.view === 'ai'
+                              ? badges.ai
+                              : 0;
+                        return (
+                          <button
+                            type="button"
+                            className="adm__link"
+                            key={item.view}
+                            aria-current={view === item.view ? 'page' : undefined}
+                            onClick={() => go(item.view)}
+                          >
+                            <Icon name={item.icon} size={20} />
+                            <span>{item.label}</span>
+                            <b className="badge" hidden={!count}>
+                              {count}
+                            </b>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </nav>
                 <div className="adm__foot">
                   <a className="lnk" href="/" target="_blank" rel="noopener">
