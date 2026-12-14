@@ -50,9 +50,6 @@
   .crumbs__current {
     max-width: 42vw;
   }
-  .activity {
-    flex-wrap: wrap;
-  }
   .big-404 {
     font-size: 110px;
     line-height: 130px;

@@ -1,5 +1,8 @@
 import { getPublicData } from '@/server/content/public-data';
 import { hasLink } from '@/shared/lib/format';
+import { taxonomy } from '@/shared/schema';
+import { CategoryArt } from '@/shared/ui/art/CategoryArt';
+import { PageHero } from '@/shared/ui/PageHero';
 import { Courses } from './components/Courses';
 import { HowToFollow } from './components/HowToFollow';
 import { hasTimeline } from './course-model';
@@ -13,20 +16,32 @@ export async function CoursesPage() {
   const ready = courses.some(hasTimeline);
   return (
     <main id="main">
-      <header className="container course-head">
-        <p className="t-eyebrow">من غير تسجيل</p>
-        <h1 className="t-h2">
-          مسارات <span className="mark">التعلّم</span>
-        </h1>
-        <p className="t-body-lg muted">
-          كل كورس تايم لاين: الفيديوهات بالترتيب، وتحت كل واحد هو بيشرح إيه.
-        </p>
-        {hasLink(youtubeUrl) ? (
-          <a className="btn btn--light sketch" href={youtubeUrl}>
-            تابع القناة ↗
-          </a>
-        ) : null}
-      </header>
+      <section className="container" style={{ paddingTop: 36 }}>
+        <PageHero
+          eyebrow="من غير تسجيل"
+          title={
+            <>
+              مسارات <span className="mark">التعلّم</span>
+            </>
+          }
+          lead="كل كورس تايم لاين: الفيديوهات بالترتيب، وتحت كل واحد هو بيشرح إيه."
+          fill="purple"
+          stats={[
+            { label: 'كورس', value: courses.length },
+            {
+              label: 'فيديو مشروح',
+              value: courses.reduce((sum, course) => sum + (course.lessons?.length || 0), 0),
+            },
+          ]}
+          art={<CategoryArt type="course" accent={taxonomy.types.course.accent} />}
+        >
+          {hasLink(youtubeUrl) ? (
+            <a className="btn sketch mt-2" href={youtubeUrl}>
+              تابع القناة ↗
+            </a>
+          ) : null}
+        </PageHero>
+      </section>
       <section className="container section--tight" aria-label="الكورسات">
         <Courses courses={courses} />
       </section>
