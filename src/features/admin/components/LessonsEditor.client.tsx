@@ -2,17 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FieldDefinition } from '@/shared/schema';
+import { syncLessons } from '@/shared/lib/lessons';
 import type { Lesson } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 import { setInputValue } from '../lib/native-input';
 import { useAdmin } from '../use-admin';
 
 /** New videos are appended; existing ones keep the admin's title, note and position. */
-export function mergeLessons(current: Lesson[], incoming: Lesson[]): Lesson[] {
-  const known = new Set(current.map((lesson) => lesson.videoId));
-  return [...current, ...incoming.filter((lesson) => !known.has(lesson.videoId))];
-}
-
 const asLessons = (value: unknown): Lesson[] => (Array.isArray(value) ? (value as Lesson[]) : []);
 
 /** The course timeline: import from a playlist, explain each video, reorder. */
@@ -35,7 +31,7 @@ export function LessonsEditor({ field, value }: { field: FieldDefinition; value:
     if (hidden.current) setInputValue(hidden.current, json);
   }, [json]);
 
-  async function pull(url: string) {
+  async function pull(url: string, form?: HTMLFormElement | null) {
     if (!url.trim()) {
       toast('الصق الرابط الأول', true);
       return;
@@ -43,9 +39,14 @@ export function LessonsEditor({ field, value }: { field: FieldDefinition; value:
     setBusy(true);
     setWarning('');
     try {
-      const result = await api.importPlaylist(url.trim());
-      const added = mergeLessons(lessons, result.lessons).length - lessons.length;
-      setLessons((list) => mergeLessons(list, result.lessons));
+      const choices = new FormData(form || undefined);
+      const result = await api.importPlaylist(url.trim(), String(choices.get('lessonOrder') || ''));
+      // A whole playlist sets the order too; one video or a short read is only added at the end.
+      const follow =
+        result.source !== 'video' && !result.partial && choices.get('autoSync') !== 'manual';
+      const added =
+        syncLessons(lessons, result.lessons, follow).length - lessons.length;
+      setLessons((list) => syncLessons(list, result.lessons, follow));
       setWarning(result.warning || '');
       toast(
         result.warning
@@ -85,7 +86,7 @@ export function LessonsEditor({ field, value }: { field: FieldDefinition; value:
           disabled={busy}
           onClick={(event) => {
             const input = event.currentTarget.form?.elements.namedItem('playlistUrl');
-            void pull(input instanceof HTMLInputElement ? input.value : '');
+            void pull(input instanceof HTMLInputElement ? input.value : '', event.currentTarget.form);
           }}
         >
           {busy ? 'بيسحب…' : 'اسحب الفيديوهات'}

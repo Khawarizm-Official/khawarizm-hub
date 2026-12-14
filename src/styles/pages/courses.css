@@ -163,3 +163,15 @@
     inset-inline-start: 15px;
   }
 }
+
+.lesson__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-weight: 600;
+}
+.lesson__stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

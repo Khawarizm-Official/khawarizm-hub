@@ -1,7 +1,10 @@
 import { getPublicData } from '@/server/content/public-data';
+import { getLiveCourses } from '@/server/youtube/live-courses';
+import { getChannelStats } from '@/server/youtube/stats';
 import { hasLink } from '@/shared/lib/format';
 import { taxonomy } from '@/shared/schema';
 import { CategoryArt } from '@/shared/ui/art/CategoryArt';
+import { ChannelStats } from '@/shared/ui/ChannelStats';
 import { PageHero } from '@/shared/ui/PageHero';
 import { Courses } from './components/Courses';
 import { HowToFollow } from './components/HowToFollow';
@@ -10,9 +13,10 @@ import { hasTimeline } from './course-model';
 /** /courses: every learning path; "how to follow" shows until the first timeline is published. */
 export async function CoursesPage() {
   const data = await getPublicData();
+  const [live, stats] = await Promise.all([getLiveCourses(), getChannelStats()]);
   const youtubeUrl = data.settings.links.youtube || '#';
   // Ready paths first; the admin's own order is kept within each group.
-  const courses = [...data.courses].sort((a, b) => Number(hasTimeline(b)) - Number(hasTimeline(a)));
+  const courses = [...live].sort((a, b) => Number(hasTimeline(b)) - Number(hasTimeline(a)));
   const ready = courses.some(hasTimeline);
   return (
     <main id="main">
@@ -41,6 +45,7 @@ export async function CoursesPage() {
             </a>
           ) : null}
         </PageHero>
+        <ChannelStats stats={stats} />
       </section>
       <section className="container section--tight" aria-label="الكورسات">
         <Courses courses={courses} />

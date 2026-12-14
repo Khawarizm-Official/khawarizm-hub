@@ -9,12 +9,13 @@ interface HeroProps {
   video: YoutubeVideo | null;
   channelUrl: string;
   openCount: number;
+  stats?: Parameters<typeof LatestVideo>[0]['stats'];
 }
 
 const PROMISES = ['من غير تسجيل', 'روابط التقديم رسمية', 'معظمها مجاني'];
 
 /** The first screen: the promise and its actions beside the latest channel video. */
-export function Hero({ video, channelUrl, openCount }: HeroProps) {
+export function Hero({ video, channelUrl, openCount, stats }: HeroProps) {
   return (
     <section className="container hero">
       <div className="hero__copy stack" style={cssVars({ '--stack': '22px' })}>
@@ -52,7 +53,7 @@ export function Hero({ video, channelUrl, openCount }: HeroProps) {
           ))}
         </ul>
       </div>
-      <LatestVideo video={video} channelUrl={channelUrl} />
+      <LatestVideo video={video} channelUrl={channelUrl} stats={stats} />
     </section>
   );
 }

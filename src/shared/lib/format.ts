@@ -13,6 +13,11 @@ export function hasLink(url: string | undefined | null): boolean {
   return !!url && url !== '#';
 }
 
+/** Large counts the short way: ١٫٢ ألف. */
+export function compactNumber(value: number): string {
+  return new Intl.NumberFormat('ar-EG', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
 /** Values in `[brackets]` are placeholders and get a dashed style. */
 export function isPlaceholder(text: unknown): boolean {
   return /^\[/.test(String(text ?? ''));

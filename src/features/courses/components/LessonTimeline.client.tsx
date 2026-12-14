@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import { arabicNumber } from '@/shared/lib/format';
+import { arabicNumber, compactNumber } from '@/shared/lib/format';
 import type { Lesson } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 import { videoThumbnail } from '../course-model';
@@ -9,7 +9,15 @@ import { videoThumbnail } from '../course-model';
 const storageKey = (courseId: string) => 'hub.watched.' + courseId;
 
 /** The course path. "Watched" marks stay on this device only, so people can pick up where they left. */
-export function LessonTimeline({ courseId, lessons }: { courseId: string; lessons: Lesson[] }) {
+export function LessonTimeline({
+  courseId,
+  lessons,
+  stats = {},
+}: {
+  courseId: string;
+  lessons: Lesson[];
+  stats?: Record<string, { views: number; likes: number | null }>;
+}) {
   const [watched, setWatched] = useState<string[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
 
@@ -51,6 +59,7 @@ export function LessonTimeline({ courseId, lessons }: { courseId: string; lesson
       <ol className="timeline">
         {lessons.map((lesson, index) => {
           const isDone = watched.includes(lesson.videoId);
+          const numbers = stats[lesson.videoId];
           return (
             <li className="timeline__item" data-done={isDone} key={lesson.videoId}>
               <span className="timeline__node" aria-hidden="true">
@@ -82,6 +91,20 @@ export function LessonTimeline({ courseId, lessons }: { courseId: string; lesson
                 <div className="lesson__body">
                   <h2 className="t-h4">{lesson.title}</h2>
                   {lesson.note ? <p className="muted">{lesson.note}</p> : null}
+                  {numbers ? (
+                    <p className="lesson__stats">
+                      <span>
+                        <Icon name="eye" size={16} stroke={2.2} />
+                        {compactNumber(numbers.views)} مشاهدة
+                      </span>
+                      {numbers.likes ? (
+                        <span>
+                          <Icon name="heart" size={16} stroke={2.2} />
+                          {compactNumber(numbers.likes)} إعجاب
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
                   <div className="cluster">
                     <button
                       type="button"

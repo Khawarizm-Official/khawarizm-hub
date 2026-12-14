@@ -98,7 +98,14 @@ export function lessonsFromApiPage(page: ApiPage): Lesson[] {
   });
 }
 
-async function fromApi(playlistId: string, key: string): Promise<PlaylistImport> {
+export interface ImportOptions {
+  /** `reverse` (the default) turns a newest-first playlist into a course that starts at lesson one. */
+  order?: string;
+  /** Set on public pages: how long YouTube's answer is reused. Without it the read is fresh. */
+  cacheSeconds?: number;
+}
+
+async function fromApi(playlistId: string, key: string, cache?: number): Promise<PlaylistImport> {
   const lessons: Lesson[] = [];
   let pageToken = '';
   do {
@@ -112,6 +119,7 @@ async function fromApi(playlistId: string, key: string): Promise<PlaylistImport>
     const response = await fetchWithTimeout(
       'https://www.googleapis.com/youtube/v3/playlistItems?' + query,
       TIMEOUT_MS,
+      cache,
     );
     if (response.status === 404) throw fail(404, 'playlist_not_found', 'القائمة دي مش موجودة أو خاصة');
     if (!response.ok) {
@@ -125,10 +133,11 @@ async function fromApi(playlistId: string, key: string): Promise<PlaylistImport>
   return { lessons: lessons.slice(0, MAX_LESSONS), source: 'api', partial: !!pageToken };
 }
 
-async function fromFeed(playlistId: string): Promise<PlaylistImport> {
+async function fromFeed(playlistId: string, cache?: number): Promise<PlaylistImport> {
   const response = await fetchWithTimeout(
     'https://www.youtube.com/feeds/videos.xml?playlist_id=' + playlistId,
     TIMEOUT_MS,
+    cache,
   );
   if (!response.ok) throw fail(502, 'feed_failed', 'معرفتش أقرا القائمة. اتأكد إنها عامة');
   const lessons = parseFeed(await response.text()).map((entry) => toLesson(entry.id, entry.title));
@@ -146,22 +155,22 @@ async function reachable<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** The whole playlist when the key works; otherwise the 15 of the feed, saying why. */
-async function fromPlaylist(playlistId: string): Promise<PlaylistImport> {
+async function fromPlaylist(playlistId: string, cache?: number): Promise<PlaylistImport> {
   const key = env.youtubeApiKey;
-  if (!key) return reachable(() => fromFeed(playlistId));
+  if (!key) return reachable(() => fromFeed(playlistId, cache));
   let problem: ApiError;
   try {
     if (/^UC[\w-]{22}$/.test(key)) {
       throw fail(502, 'youtube_api_failed', 'القيمة اللي في YOUTUBE_API_KEY هي Channel ID مش مفتاح');
     }
-    return await reachable(() => fromApi(playlistId, key));
+    return await reachable(() => fromApi(playlistId, key, cache));
   } catch (error) {
     problem = error as ApiError;
   }
   if (problem.status === 404) throw problem;
   console.error('YouTube Data API failed:', problem.message);
   try {
-    const feed = await reachable(() => fromFeed(playlistId));
+    const feed = await reachable(() => fromFeed(playlistId, cache));
     return { ...feed, warning: problem.message };
   } catch {
     throw problem;
@@ -169,11 +178,15 @@ async function fromPlaylist(playlistId: string): Promise<PlaylistImport> {
 }
 
 /** Accepts a playlist link, or a single video link to add one lesson by hand. */
-export async function importLessons(input: unknown): Promise<PlaylistImport> {
+export async function importLessons(
+  input: unknown,
+  { order, cacheSeconds }: ImportOptions = {},
+): Promise<PlaylistImport> {
   const playlistId = parsePlaylistId(input);
   let result: PlaylistImport;
   if (playlistId) {
-    result = await fromPlaylist(playlistId);
+    result = await fromPlaylist(playlistId, cacheSeconds);
+    if (order !== 'playlist') result.lessons.reverse();
   } else {
     const videoId = parseVideoId(input);
     if (!videoId) throw fail(400, 'bad_playlist', 'حط رابط قائمة تشغيل أو رابط فيديو من يوتيوب');

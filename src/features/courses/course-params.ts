@@ -1,10 +1,11 @@
 import { getPublicData } from '@/server/content/public-data';
+import { getLiveCourses } from '@/server/youtube/live-courses';
 import { createPageMetadata } from '@/shared/seo/create-metadata';
 import { hasTimeline } from './course-model';
 
 export async function findCourse(id: string) {
-  const data = await getPublicData();
-  return data.courses.find((course) => course.id === id && hasTimeline(course));
+  const courses = await getLiveCourses();
+  return courses.find((course) => course.id === id && hasTimeline(course));
 }
 
 export async function listCourseParams() {

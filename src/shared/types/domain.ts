@@ -65,6 +65,10 @@ export type Course = ItemBase & {
   url?: string;
   /** YouTube playlist the lessons were imported from. */
   playlistUrl?: string;
+  /** Lesson order against the playlist; unset means reversed (newest-first playlists). */
+  lessonOrder?: 'reverse' | 'playlist';
+  /** Unset means new playlist videos appear by themselves. */
+  autoSync?: 'auto' | 'manual';
   lessons?: Lesson[];
   order: number;
   published: boolean;

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getVideoStats } from '@/server/youtube/stats';
 import { safeUrl } from '@/shared/lib/format';
 import { levelLabels, videoCount } from './course-model';
 import { findCourse } from './course-params';
@@ -9,6 +10,7 @@ import { LessonTimeline } from './components/LessonTimeline.client';
 export async function CourseTimelinePage({ params }: { params: Promise<{ id: string }> }) {
   const course = await findCourse((await params).id);
   if (!course) notFound();
+  const stats = await getVideoStats((course.lessons || []).map((lesson) => lesson.videoId));
   return (
     <main id="main">
       <header className="container course-head">
@@ -30,7 +32,7 @@ export async function CourseTimelinePage({ params }: { params: Promise<{ id: str
           ) : null}
         </div>
       </header>
-      <LessonTimeline courseId={course.id} lessons={course.lessons || []} />
+      <LessonTimeline courseId={course.id} lessons={course.lessons || []} stats={stats} />
     </main>
   );
 }

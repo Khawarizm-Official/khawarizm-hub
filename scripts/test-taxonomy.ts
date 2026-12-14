@@ -27,6 +27,8 @@ import {
   starterNote,
 } from '@/server/youtube/playlist';
 import { pluralAr } from '@/shared/lib/format';
+import { syncLessons } from '@/shared/lib/lessons';
+import { toChannelStats } from '@/server/youtube/stats';
 import { isNewOpportunity } from '@/shared/lib/opportunity-freshness';
 import {
   isOwnSharedArrival,
@@ -499,6 +501,24 @@ ok('a refused YouTube request names what to fix', () => {
   assert.match(apiFailureMessage(403, body('SERVICE_DISABLED')), /متفعّلة/);
   assert.match(apiFailureMessage(403, { error: { errors: [{ reason: 'quotaExceeded' }] } }), /الحصة|حصة/);
   assert.match(apiFailureMessage(500, null), /500/);
+});
+
+ok('playlist sync keeps written notes and follows the list order', () => {
+  const lesson = (videoId: string, note = '') => ({ videoId, title: videoId, note });
+  const saved = [lesson('b', 'شرحي'), lesson('hand')];
+  const live = [lesson('a'), lesson('b', 'من يوتيوب'), lesson('c')];
+  const followed = syncLessons(saved, live, true);
+  assert.equal(followed.map((item) => item.videoId).join(), 'a,b,c,hand');
+  assert.equal(followed[1].note, 'شرحي');
+  assert.equal(syncLessons(saved, live, false).map((item) => item.videoId).join(), 'b,hand,a,c');
+});
+
+ok('channel numbers respect a hidden subscriber count', () => {
+  assert.equal(toChannelStats(undefined), null);
+  assert.deepEqual(
+    toChannelStats({ statistics: { hiddenSubscriberCount: true, viewCount: '10', videoCount: '2' } }),
+    { subscribers: null, views: 10, videos: 2 },
+  );
 });
 
 console.log(`all ${n} passed`);

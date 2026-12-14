@@ -26,5 +26,5 @@ export async function previewYoutube({ request }: ApiContext): Promise<Response>
 /** POST /api/admin/youtube/playlist: the videos of a playlist (or one video). Does not save. */
 export async function importPlaylist({ request }: ApiContext): Promise<Response> {
   const body = asRecord(await readJsonBody(request));
-  return jsonResponse(200, await importLessons(body.url), NO_STORE);
+  return jsonResponse(200, await importLessons(body.url, { order: String(body.order || '') }), NO_STORE);
 }

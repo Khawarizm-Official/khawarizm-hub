@@ -40,3 +40,30 @@
 .btn svg {
   vertical-align: middle;
 }
+
+/* Channel numbers: under the home video and on the courses page. */
+.yt-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.yt-stats__item {
+  --r: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  text-align: center;
+}
+.yt-stats__item dt {
+  order: 2;
+  font-weight: 600;
+}
+.yt-stats__item dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}

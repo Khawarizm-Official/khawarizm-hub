@@ -50,7 +50,21 @@ export const courses = defineCollection<Course>({
     urlField('url', 'رابط الكورس (قائمة التشغيل أو الصفحة)', { group: 'details' }),
     urlField('playlistUrl', 'رابط قائمة التشغيل على يوتيوب', {
       group: 'lessons',
-      hint: 'الصق الرابط ودوس «اسحب الفيديوهات». الشرح اللي كتبته بيفضل لو سحبت تاني.',
+      hint: 'الصق الرابط واحفظ. الشرح اللي تكتبه بيفضل لو سحبت تاني.',
+    }),
+    selectField('lessonOrder', 'ترتيب الدروس', {
+      group: 'lessons',
+      width: 'half',
+      options: { reverse: 'عكس القائمة', playlist: 'زي القائمة' },
+      ui: 'segmented',
+      default: 'reverse',
+    }),
+    selectField('autoSync', 'الفيديوهات الجديدة', {
+      group: 'lessons',
+      width: 'half',
+      options: { auto: 'تنزل لوحدها', manual: 'أنا بسحبها' },
+      ui: 'segmented',
+      default: 'auto',
     }),
     lessonsField('lessons', 'الفيديوهات وشرح كل واحد', { group: 'lessons' }),
     orderField(),
