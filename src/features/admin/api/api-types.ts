@@ -9,7 +9,8 @@ export type AdminOverview = {
   thumbnailStorage: 'supabase' | 'local' | 'unconfigured';
   youtubeChannelInEnv: boolean;
   collections: Record<CollectionName, { total: number; published: number; fresh: number }>;
-  pulse: { visitors: number; today: number } | null;
+  /** month and year are null until the periods migration has counted a visit. */
+  pulse: { visitors: number; today: number; month: number | null; year: number | null } | null;
   ai?: { enabled: boolean; tokens: number; pending: number };
 };
 

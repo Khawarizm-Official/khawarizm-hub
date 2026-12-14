@@ -12,9 +12,11 @@ const EMPTY_COUNTS = { total: 0, published: 0, fresh: 0 };
 /** GET /api/admin/overview: counts for the dashboard (all queries run in parallel, none loads item bodies). */
 export async function adminOverview(): Promise<Response> {
   const day = today();
+  const monthKey = 'month:' + day.slice(0, 7);
+  const yearKey = 'year:' + day.slice(0, 4);
   const pulsePromise =
     pulseConfig.enabled && db.mode !== 'ephemeral'
-      ? db.pulse.counts(['visitors', 'day:' + day]).catch(() => null)
+      ? db.pulse.counts(['visitors', 'day:' + day, monthKey, yearKey]).catch(() => null)
       : Promise.resolve(null);
   const [counts, settings, tokens, pending, pulseCounts] = await Promise.all([
     db.collectionCounts(),
@@ -36,6 +38,8 @@ export async function adminOverview(): Promise<Response> {
         ? {
             visitors: Number(pulseCounts.visitors || 0),
             today: Number(pulseCounts['day:' + day] || 0),
+            month: pulseCounts[monthKey] ?? null,
+            year: pulseCounts[yearKey] ?? null,
           }
         : null,
       ai: { enabled: settings.ai.enabled, tokens: tokens.length, pending },

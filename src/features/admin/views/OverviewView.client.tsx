@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collectionNames, collections } from '@/shared/schema';
+import { collectionNames, collections, isCollectionName } from '@/shared/schema';
 import { Icon } from '@/shared/ui/Icon';
 import type { AdminOverview } from '../api/api-types';
 import { AdminHead } from '../components/AdminHead.client';
 import { StatsSkeleton } from '../components/Skeleton.client';
+import { ADMIN_NAV, type AdminNavItem } from '../lib/admin-text';
 import { useAdmin } from '../use-admin';
 
 function StorageNote({ storage }: { storage: string }) {
@@ -72,10 +73,6 @@ export function OverviewView() {
   }
 
   const ai = overview.ai;
-  const drafts = collectionNames.reduce((sum, name) => {
-    const counts = overview.collections[name];
-    return name === 'suggestions' ? sum : sum + (counts.total - counts.published);
-  }, 0);
   const fresh = overview.collections.suggestions.fresh;
   const pending = ai ? ai.pending : 0;
 
@@ -87,8 +84,51 @@ export function OverviewView() {
     });
   if (fresh)
     attention.push({ text: `${fresh} اقتراح جديد لسه متقراش`, run: () => go('suggestions') });
-  if (drafts)
-    attention.push({ text: `${drafts} مسودة لسه متنشرتش`, run: () => go('opportunities') });
+  for (const name of collectionNames) {
+    if (name === 'suggestions') continue;
+    const drafts = overview.collections[name].total - overview.collections[name].published;
+    if (drafts)
+      attention.push({
+        text: `${drafts} مسودة في ${collections[name].label} لسه متنشرتش`,
+        run: () => go(name),
+      });
+  }
+
+  const visitors = overview.pulse
+    ? [
+        { label: 'النهارده', value: overview.pulse.today },
+        { label: 'الشهر ده', value: overview.pulse.month },
+        { label: 'السنة دي', value: overview.pulse.year },
+        { label: 'من البداية', value: overview.pulse.visitors },
+      ]
+    : null;
+
+  const card = (item: AdminNavItem) => {
+    const name = isCollectionName(item.view) ? item.view : null;
+    const counts = name ? overview.collections[name] : null;
+    let detail = '';
+    if (counts) {
+      detail =
+        name === 'suggestions'
+          ? `${counts.total} رسالة · ${counts.fresh} جديد`
+          : `${counts.published} منشور · ${counts.total - counts.published} مسودة`;
+    } else if (item.view === 'ai' && ai) {
+      detail = `${ai.enabled ? 'شغّال' : 'مقفول'} · ${ai.tokens} توكن`;
+    }
+    return (
+      <button type="button" className="stat sketch lift" key={item.view} onClick={() => go(item.view)}>
+        <span className="stat__top">
+          <span className="icon-tile sketch">
+            <Icon name={item.icon} size={24} />
+          </span>
+          {counts ? <b className="stat__n">{counts.total}</b> : null}
+        </span>
+        <span className="t-h4 stat__title">{item.label}</span>
+        {detail ? <small>{detail}</small> : null}
+        <small className="muted">{item.where}</small>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -96,98 +136,7 @@ export function OverviewView() {
       <StorageNote storage={overview.storage} />
       <ThumbnailStorageNote mode={overview.thumbnailStorage} />
 
-      <section className="panel sketch fill-yellow attention" aria-label="محتاج انتباهك">
-        <h2 className="t-h4">محتاج انتباهك</h2>
-        {attention.length ? (
-          <ul>
-            {attention.map((entry) => (
-              <li key={entry.text}>
-                <button type="button" className="lnk" onClick={entry.run}>
-                  {entry.text} ←
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">
-            <Icon name="check" size={18} /> كله تمام، مفيش حاجة مستنياك.
-          </p>
-        )}
-      </section>
-
-      {overview.pulse ? (
-        <section className="panel sketch pulse-summary" aria-labelledby="pulse-summary-title">
-          <h2 className="t-h4" id="pulse-summary-title">
-            النبض
-          </h2>
-          <div className="pulse-summary__stats">
-            <div>
-              <b>{overview.pulse.visitors}</b>
-              <span>إجمالي الزوار</span>
-            </div>
-            <div>
-              <b>{overview.pulse.today}</b>
-              <span>زوار النهارده</span>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      <div className="grid grid--3">
-        {collectionNames.map((name) => {
-          const definition = collections[name];
-          const counts = overview.collections[name];
-          const ratio = counts.total ? Math.round((counts.published / counts.total) * 100) : 0;
-          return (
-            <button type="button" className="stat sketch lift" key={name} onClick={() => go(name)}>
-              <span className="icon-tile sketch">
-                <Icon name={definition.icon} size={26} />
-              </span>
-              <b className="stat__n">{counts.total}</b>
-              <span className="t-h4" style={{ margin: 0 }}>
-                {definition.label}
-              </span>
-              {name === 'suggestions' ? (
-                <small className="muted">{counts.fresh} جديد</small>
-              ) : (
-                <>
-                  <span className="meter" aria-hidden="true">
-                    <i style={{ width: ratio + '%' }} />
-                  </span>
-                  <small className="muted">
-                    {counts.published} منشور · {counts.total - counts.published} مسودة
-                  </small>
-                </>
-              )}
-            </button>
-          );
-        })}
-        <button type="button" className="stat sketch lift" onClick={() => go('youtube')}>
-          <span className="icon-tile sketch">
-            <Icon name="yt" size={26} />
-          </span>
-          <span className="t-h4" style={{ margin: 0 }}>
-            فيديو الرئيسية
-          </span>
-          <small className="muted">آخر فيديو أو فيديو مثبّت</small>
-        </button>
-        <button type="button" className="stat sketch lift" onClick={() => go('ai')}>
-          <span className="icon-tile sketch">
-            <Icon name="bot" size={26} />
-          </span>
-          <span className="t-h4" style={{ margin: 0 }}>
-            الذكاء الاصطناعي
-          </span>
-          <small className="muted">
-            {ai
-              ? `${ai.enabled ? 'شغّال' : 'مقفول'} · ${ai.tokens} توكن · ${ai.pending} منتظر موافقتك`
-              : ''}
-          </small>
-        </button>
-      </div>
-
-      <h2 className="t-h4 mt-4">إضافة سريعة</h2>
-      <div className="cluster mt-1">
+      <div className="cluster quick-add" role="group" aria-label="إضافة سريعة">
         {(['opportunities', 'courses', 'groups', 'activities'] as const).map((name) => (
           <button
             type="button"
@@ -198,10 +147,53 @@ export function OverviewView() {
             + {collections[name].singular}
           </button>
         ))}
-        <button type="button" className="btn btn--light sketch" onClick={() => go('settings')}>
-          إعدادات الموقع
-        </button>
       </div>
+
+      <div className={'ovw' + (visitors ? ' ovw--split' : '')}>
+        <section className="panel sketch fill-yellow attention" aria-label="محتاج انتباهك">
+          <h2 className="t-h4">محتاج انتباهك</h2>
+          {attention.length ? (
+            <ul>
+              {attention.map((entry) => (
+                <li key={entry.text}>
+                  <button type="button" className="lnk" onClick={entry.run}>
+                    {entry.text} ←
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">
+              <Icon name="check" size={18} /> كله تمام، مفيش حاجة مستنياك.
+            </p>
+          )}
+        </section>
+
+        {visitors ? (
+          <section className="panel sketch pulse-summary" aria-labelledby="pulse-summary-title">
+            <h2 className="t-h4" id="pulse-summary-title">
+              الزوار
+            </h2>
+            <div className="pulse-summary__stats">
+              {visitors.map((stat) => (
+                <div key={stat.label}>
+                  <b>{stat.value ?? '—'}</b>
+                  <span>{stat.label}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </div>
+
+      {ADMIN_NAV.filter((group) => group.label).map((group) => (
+        <section className="ovw__group" key={group.id} aria-labelledby={'ovw-' + group.id}>
+          <h2 className="t-h4" id={'ovw-' + group.id}>
+            {group.label}
+          </h2>
+          <div className="ovw__cards">{group.items.map(card)}</div>
+        </section>
+      ))}
     </>
   );
 }
