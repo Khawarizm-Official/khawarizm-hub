@@ -29,6 +29,7 @@ export type PlaylistImport = {
   lessons: Lesson[];
   source: 'api' | 'feed' | 'video';
   partial: boolean;
+  warning?: string;
 };
 
 export type TokenList = { items: PublicAiToken[]; mcpUrl: string; enabled: boolean };

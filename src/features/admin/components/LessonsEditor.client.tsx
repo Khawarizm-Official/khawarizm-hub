@@ -21,6 +21,7 @@ export function LessonsEditor({ field, value }: { field: FieldDefinition; value:
   const [lessons, setLessons] = useState<Lesson[]>(() => asLessons(value));
   const [videoUrl, setVideoUrl] = useState('');
   const [busy, setBusy] = useState(false);
+  const [warning, setWarning] = useState('');
   const hidden = useRef<HTMLInputElement>(null);
   const first = useRef(true);
   const json = JSON.stringify(lessons);
@@ -40,12 +41,16 @@ export function LessonsEditor({ field, value }: { field: FieldDefinition; value:
       return;
     }
     setBusy(true);
+    setWarning('');
     try {
       const result = await api.importPlaylist(url.trim());
       const added = mergeLessons(lessons, result.lessons).length - lessons.length;
       setLessons((list) => mergeLessons(list, result.lessons));
+      setWarning(result.warning || '');
       toast(
-        result.partial && result.source === 'feed'
+        result.warning
+          ? `اتضاف ${added} بس من غير المفتاح، شوف السبب تحت الزرار`
+          : result.partial && result.source === 'feed'
           ? `اتضاف ${added}. من غير YOUTUBE_API_KEY يوتيوب بيدي ١٥ فيديو بس`
           : added
             ? `اتضاف ${added} فيديو`
@@ -87,6 +92,12 @@ export function LessonsEditor({ field, value }: { field: FieldDefinition; value:
         </button>
         <small className="counter">{lessons.length} فيديو</small>
       </div>
+
+      {warning ? (
+        <p className="lessons__warning" role="alert">
+          {warning}. لحد ما تتصلّح، يوتيوب بيدي ١٥ فيديو بس.
+        </p>
+      ) : null}
 
       <ol className="lessons__list">
         {lessons.map((lesson, index) => (

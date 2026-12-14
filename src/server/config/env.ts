@@ -38,7 +38,8 @@ export const env = {
   },
   /** Optional: lets the courses import read whole playlists (more than the 15 of the RSS feed). */
   get youtubeApiKey(): string | undefined {
-    return process.env.YOUTUBE_API_KEY;
+    // A pasted value often carries quotes or spaces, which Google rejects as an invalid key.
+    return process.env.YOUTUBE_API_KEY?.trim().replace(/^["']+|["']+$/g, '') || undefined;
   },
   get youtubeChannelId(): string | undefined {
     return process.env.YOUTUBE_CHANNEL_ID;

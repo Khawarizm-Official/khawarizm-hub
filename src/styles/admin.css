@@ -1300,6 +1300,14 @@ fieldset.field > legend,
   display: grid;
   gap: 12px;
 }
+.lessons__warning {
+  margin: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--gold-soft);
+  font-weight: 600;
+}
 .lessons__list {
   display: grid;
   gap: 10px;

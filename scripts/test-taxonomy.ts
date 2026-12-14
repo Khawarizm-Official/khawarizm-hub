@@ -20,7 +20,12 @@ import { runSample } from '@/features/home/lib/playground';
 import { deadlineCalendarUrl } from '@/features/opportunities/lib/calendar';
 import { parseSaved } from '@/features/saved/saved-store';
 import { buildBadges, impactLevel } from '@/features/pulse';
-import { lessonsFromApiPage, parsePlaylistId, starterNote } from '@/server/youtube/playlist';
+import {
+  apiFailureMessage,
+  lessonsFromApiPage,
+  parsePlaylistId,
+  starterNote,
+} from '@/server/youtube/playlist';
 import { pluralAr } from '@/shared/lib/format';
 import { isNewOpportunity } from '@/shared/lib/opportunity-freshness';
 import {
@@ -485,6 +490,15 @@ ok('saved list survives broken or foreign storage', () => {
   assert.deepEqual(parseSaved('not json'), []);
   assert.deepEqual(parseSaved('{"a":1}'), []);
   assert.equal(parseSaved('[null,1,{"id":"a","title":"t"}]').length, 1);
+});
+
+ok('a refused YouTube request names what to fix', () => {
+  const body = (reason: string) => ({ error: { details: [{ reason }] } });
+  assert.match(apiFailureMessage(400, body('API_KEY_INVALID')), /غلط/);
+  assert.match(apiFailureMessage(403, body('API_KEY_HTTP_REFERRER_BLOCKED')), /None/);
+  assert.match(apiFailureMessage(403, body('SERVICE_DISABLED')), /متفعّلة/);
+  assert.match(apiFailureMessage(403, { error: { errors: [{ reason: 'quotaExceeded' }] } }), /الحصة|حصة/);
+  assert.match(apiFailureMessage(500, null), /500/);
 });
 
 console.log(`all ${n} passed`);
