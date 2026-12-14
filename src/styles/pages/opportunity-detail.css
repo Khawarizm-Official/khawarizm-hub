@@ -1,4 +1,130 @@
 /* Page layout: opportunity detail. */
+.detail__jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+.detail__jumps a {
+  padding: 6px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.detail__jumps a:hover {
+  background: var(--gold);
+}
+.detail__section {
+  scroll-margin-top: 24px;
+}
+/* Eligibility checklist. */
+.check-meter {
+  margin-bottom: 14px;
+}
+.check-meter progress {
+  width: 100%;
+  height: 14px;
+  appearance: none;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: var(--white);
+}
+.check-meter progress::-webkit-progress-bar {
+  background: var(--white);
+}
+.check-meter progress::-webkit-progress-value {
+  background: #16a34a;
+  transition: inline-size 0.3s var(--ease);
+}
+.check-meter progress::-moz-progress-bar {
+  background: #16a34a;
+}
+.check-meter p {
+  margin: 6px 0 0;
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.check-list {
+  display: grid;
+  gap: 10px;
+}
+.check-list label {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 13px 16px;
+  border: 2px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--white);
+  cursor: pointer;
+  font: 400 var(--fs-body) / var(--lh-body) var(--font-body);
+}
+.check-list input {
+  position: absolute;
+  opacity: 0;
+}
+.check-list__box {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.check-list__box svg {
+  visibility: hidden;
+}
+.check-list input:checked + .check-list__box svg {
+  visibility: visible;
+}
+.check-list label:has(:checked) {
+  border-color: var(--ink);
+  background: var(--c-green);
+}
+.check-list input:checked + .check-list__box {
+  background: #16a34a;
+  color: var(--white);
+}
+.check-list input:focus-visible + .check-list__box {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Days left, inside the apply card. */
+.countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-block: 8px 18px;
+  padding: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 18px 8px 18px 10px;
+  background: var(--c-blue);
+  text-align: center;
+}
+.countdown[data-urgent='true'] {
+  border-style: dashed;
+  border-color: #f43f5e;
+  background: var(--c-pink);
+}
+.countdown b {
+  font: 800 52px/60px var(--font-display);
+}
+.countdown span {
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+.countdown a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--ink);
+  font: 700 var(--fs-small)/var(--lh-small) var(--font-ui);
+  text-decoration: underline;
+}
 .opportunity-detail-page {
   padding-top: 36px;
   padding-bottom: 84px;
@@ -102,6 +228,17 @@
   gap: 14px;
   align-items: center;
   font: 400 var(--fs-body) / var(--lh-body) var(--font-body);
+}
+.detail__steps li {
+  position: relative;
+}
+.detail__steps li + li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 21px;
+  bottom: calc(50% + 22px);
+  height: calc(100% - 28px);
+  border-inline-start: 3px dashed var(--blue);
 }
 .detail__steps .placeholder {
   width: fit-content;

@@ -2,6 +2,7 @@ import type { IconName } from '@/shared/icons';
 import { arabicNumber, isPlaceholder } from '@/shared/lib/format';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { EligibilityCheck } from './EligibilityCheck.client';
 
 const SUMMARY_LEAD_MAX = 360;
 
@@ -28,11 +29,13 @@ function SectionHeading({
 }
 
 function BulletSection({
+  id,
   eyebrow,
   title,
   icon,
   items,
 }: {
+  id: string;
   eyebrow: string;
   title: string;
   icon: IconName;
@@ -40,7 +43,7 @@ function BulletSection({
 }) {
   if (!items || !items.length) return null;
   return (
-    <section className="detail__section">
+    <section className="detail__section" id={id}>
       <SectionHeading eyebrow={eyebrow} title={title} icon={icon} />
       <ul className="detail__list">
         {items.map((item, index) => (
@@ -76,10 +79,26 @@ export function OpportunityBody({ opportunity }: { opportunity: Opportunity }) {
   const summary = opportunity.summary?.trim();
   const summaryParts = summary ? splitSummary(summary) : { lead: '', rest: '' };
 
+  const jumps = [
+    { id: 'about', label: 'عن الفرصة', show: !!summaryParts.lead },
+    { id: 'eligibility', label: 'الشروط', show: !!opportunity.eligibility?.length },
+    { id: 'benefits', label: 'المميزات', show: !!opportunity.benefits?.length },
+    { id: 'steps', label: 'خطوات التقديم', show: !!opportunity.steps?.length },
+  ].filter((jump) => jump.show);
+
   return (
     <div className="detail__main">
+      {jumps.length > 1 ? (
+        <nav className="detail__jumps" aria-label="أقسام الصفحة">
+          {jumps.map((jump) => (
+            <a key={jump.id} href={'#' + jump.id}>
+              {jump.label}
+            </a>
+          ))}
+        </nav>
+      ) : null}
       {summaryParts.lead ? (
-        <section className="detail__section detail__summary-section">
+        <section className="detail__section detail__summary-section" id="about">
           <SectionHeading eyebrow="نظرة سريعة" title="عن الفرصة" icon="cap" />
           <p className="detail__summary">{summaryParts.lead}</p>
           {summaryParts.rest ? (
@@ -91,13 +110,14 @@ export function OpportunityBody({ opportunity }: { opportunity: Opportunity }) {
         </section>
       ) : null}
 
+      {opportunity.eligibility?.length ? (
+        <section className="detail__section" id="eligibility">
+          <SectionHeading eyebrow="الشروط" title="هل تنطبق عليك؟" icon="users" />
+          <EligibilityCheck opportunityId={opportunity.id} items={opportunity.eligibility} />
+        </section>
+      ) : null}
       <BulletSection
-        eyebrow="الشروط"
-        title="من يمكنه التقديم؟"
-        icon="users"
-        items={opportunity.eligibility}
-      />
-      <BulletSection
+        id="benefits"
         eyebrow="المميزات"
         title="ماذا تشمل الفرصة؟"
         icon="trophy"
@@ -105,7 +125,7 @@ export function OpportunityBody({ opportunity }: { opportunity: Opportunity }) {
       />
 
       {opportunity.steps && opportunity.steps.length ? (
-        <section className="detail__section">
+        <section className="detail__section" id="steps">
           <SectionHeading eyebrow="طريقة التقديم" title="كيف تتقدم؟" icon="pencil" />
           <ol className="detail__steps">
             {opportunity.steps.map((step, index) => (

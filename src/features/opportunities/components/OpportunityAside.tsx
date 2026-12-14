@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { ShareBox } from '@/features/share';
 import { opportunityCategoryPath } from '@/shared/config/categories';
-import { safeUrl } from '@/shared/lib/format';
+import { siteConfig } from '@/shared/config/site';
+import { arabicNumber, safeUrl } from '@/shared/lib/format';
 import type { Opportunity } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
+import { deadlineCalendarUrl } from '../lib/calendar';
 
 /** Sticky action card: application and source links only, without repeating page facts. */
 export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) {
@@ -15,6 +17,15 @@ export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) 
       : '';
   const ended = opportunity.status === 'ended';
   const soon = opportunity.status === 'soon';
+  const days = opportunity.daysLeft;
+  const calendarUrl =
+    !ended && days !== undefined && days >= 0
+      ? deadlineCalendarUrl(
+          opportunity.deadline,
+          opportunity.title,
+          siteConfig.url + '/opportunities/' + encodeURIComponent(opportunity.id),
+        )
+      : '';
 
   return (
     <aside className="detail__aside" aria-label="روابط التقديم">
@@ -43,6 +54,15 @@ export function OpportunityAside({ opportunity }: { opportunity: Opportunity }) 
           </>
         ) : (
           <>
+            {calendarUrl && days !== undefined ? (
+              <div className="countdown" data-urgent={days <= 7}>
+                <b>{days === 0 ? 'النهارده' : arabicNumber(days)}</b>
+                <span>{days === 0 ? 'آخر يوم للتقديم' : 'يوم باقي على القفل'}</span>
+                <a href={calendarUrl} target="_blank" rel="noopener noreferrer">
+                  <Icon name="bell" size={15} /> فكّرني في التقويم
+                </a>
+              </div>
+            ) : null}
             <h2 className="t-h4">سجّل من الموقع الرسمي</h2>
             <p className="t-small muted">الطلب النهائي بيتسجل على موقع الجهة الرسمي.</p>
             {applyUrl ? (

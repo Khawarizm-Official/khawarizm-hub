@@ -17,6 +17,7 @@ import {
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 import { buildApiBundle, buildSiteData } from '@/server/content/public-bundle';
 import { runSample } from '@/features/home/lib/playground';
+import { deadlineCalendarUrl } from '@/features/opportunities/lib/calendar';
 import { buildBadges, impactLevel } from '@/features/pulse';
 import { lessonsFromApiPage, parsePlaylistId, starterNote } from '@/server/youtube/playlist';
 import { pluralAr } from '@/shared/lib/format';
@@ -471,6 +472,12 @@ ok('list filters: free, closing this week and nearest deadline first', () => {
   assert.equal(ids({ free: true }), 'bcd');
   assert.equal(ids({ week: true }), 'c');
   assert.equal(ids({ sort: 'deadline' }), 'cabd');
+});
+
+ok('deadline calendar link is a one-day event across month ends', () => {
+  const url = deadlineCalendarUrl('2026-12-31', 'منحة', 'https://x.test/a');
+  assert.match(url, /dates=20261231%2F20270101/);
+  assert.equal(deadlineCalendarUrl('', 'منحة', ''), '');
 });
 
 console.log(`all ${n} passed`);
