@@ -9,6 +9,7 @@ import type {
   PublicAiToken,
   TokenForm,
   TokenList,
+  PlaylistImport,
   YoutubePreview,
 } from './api-types';
 import { previewRequest } from './preview-adapter';
@@ -120,6 +121,8 @@ export function createAdminApi(preview: boolean) {
     saveSettings: (patch: Body) => request<AdminSettings>('PUT', '/admin/settings', patch),
     previewYoutube: (values: Body) =>
       request<YoutubePreview>('POST', '/admin/youtube/preview', values),
+    importPlaylist: (url: string) =>
+      request<PlaylistImport>('POST', '/admin/youtube/playlist', { url }),
     listTokens: () => request<TokenList>('GET', '/admin/ai/tokens'),
     createToken: (form: TokenForm) => request<CreatedToken>('POST', '/admin/ai/tokens', form),
     updateToken: (id: string, values: Body) =>

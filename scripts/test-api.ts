@@ -1609,6 +1609,25 @@ const fakeImageResponse = (
       missingMock.close();
     }
   });
+  await ok('courses: lessons are validated, cleaned and published with the course', async () => {
+    const lesson = { videoId: 'dQw4w9WgXcQ', title: 'الدرس الأول', note: 'مقدمة', extra: 'x' };
+    const created = await call('POST', '/admin/courses', {
+      title: 'كورس اختبار',
+      published: true,
+      lessons: [lesson, lesson],
+    });
+    assert.equal(created.s, 201);
+    assert.deepEqual(created.j.lessons, [
+      { videoId: lesson.videoId, title: lesson.title, note: lesson.note },
+    ]);
+    const bad = await call('PUT', '/admin/courses/' + created.j.id, {
+      lessons: [{ videoId: 'bad', title: 'x' }],
+    });
+    assert.equal(bad.s, 422);
+    const invalid = await call('POST', '/admin/youtube/playlist', { url: 'not a link' });
+    assert.equal(invalid.s, 400);
+    assert.equal((await call('DELETE', '/admin/courses/' + created.j.id)).s, 200);
+  });
   await ok('health: round-trips the database', async () => {
     const r = await call('GET', '/health');
     assert.equal(r.s, 200);

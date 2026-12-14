@@ -1,4 +1,4 @@
-import type { CollectionName, SiteSettings, YoutubeSettings } from '@/shared/types/domain';
+import type { CollectionName, Lesson, SiteSettings, YoutubeSettings } from '@/shared/types/domain';
 import type { AuditEntry, Proposal, PublicAiToken, TokenPermissions } from '@/shared/types/ai';
 
 /** An item as the admin list shows it (any collection). */
@@ -22,6 +22,12 @@ export type YoutubePreview = {
   channelTitle: string;
   isShort: boolean | null;
   mode: YoutubeSettings['mode'];
+};
+
+export type PlaylistImport = {
+  lessons: Lesson[];
+  source: 'api' | 'feed' | 'video';
+  partial: boolean;
 };
 
 export type TokenList = { items: PublicAiToken[]; mcpUrl: string; enabled: boolean };

@@ -36,6 +36,10 @@ export const env = {
   get sessionSecret(): string | undefined {
     return process.env.SESSION_SECRET;
   },
+  /** Optional: lets the courses import read whole playlists (more than the 15 of the RSS feed). */
+  get youtubeApiKey(): string | undefined {
+    return process.env.YOUTUBE_API_KEY;
+  },
   get youtubeChannelId(): string | undefined {
     return process.env.YOUTUBE_CHANNEL_ID;
   },

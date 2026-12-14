@@ -5,7 +5,7 @@ import { ApiError, NO_STORE, fail, jsonResponse } from './http';
 import { adminCollections } from './routes/admin-collections';
 import * as adminAi from './routes/admin-ai';
 import { adminOverview } from './routes/admin-overview';
-import { getSettingsRoute, previewYoutube, putSettings } from './routes/admin-settings';
+import { getSettingsRoute, importPlaylist, previewYoutube, putSettings } from './routes/admin-settings';
 import { getSessionRoute, login, logout } from './routes/auth';
 import { getHealth } from './routes/health';
 import * as oauth from './routes/oauth';
@@ -71,6 +71,7 @@ const routes: Route[] = [
   { method: 'GET', path: '/api/admin/settings', handler: getSettingsRoute, admin: true },
   { method: 'PUT', path: '/api/admin/settings', handler: putSettings, admin: true },
   { method: 'POST', path: '/api/admin/youtube/preview', handler: previewYoutube, admin: true },
+  { method: 'POST', path: '/api/admin/youtube/playlist', handler: importPlaylist, admin: true },
   { method: 'GET', path: '/api/admin/ai/tokens', handler: adminAi.listTokens, admin: true },
   { method: 'POST', path: '/api/admin/ai/tokens', handler: adminAi.createToken, admin: true },
   { method: 'PUT', path: '/api/admin/ai/tokens/:id', handler: adminAi.updateToken, admin: true },

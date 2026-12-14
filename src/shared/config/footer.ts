@@ -31,7 +31,7 @@ export const footerColumns: FooterColumn[] = [
     links: [
       { label: 'الجروبات', href: '/community#groups' },
       { label: 'اقترح تحسين', href: '/community#suggest' },
-      { label: 'الكورسات (قريبًا)', href: '/courses' },
+      { label: 'الكورسات', href: '/courses' },
     ],
   },
   {

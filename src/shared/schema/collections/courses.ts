@@ -1,6 +1,7 @@
 import type { Course } from '@/shared/types/domain';
 import {
   defineCollection,
+  lessonsField,
   orderField,
   publishedField,
   selectField,
@@ -20,6 +21,7 @@ export const courses = defineCollection<Course>({
   sections: [
     { id: 'basic', label: 'المعلومات الأساسية', icon: 'book' },
     { id: 'details', label: 'التفاصيل', icon: 'clock' },
+    { id: 'lessons', label: 'تايم لاين الفيديوهات', icon: 'yt' },
     { id: 'publish', label: 'الترتيب والنشر', icon: 'eye' },
   ],
   fields: [
@@ -39,6 +41,11 @@ export const courses = defineCollection<Course>({
     }),
     textField('duration', 'المدة', { group: 'details', width: 'half', max: 60 }),
     urlField('url', 'رابط الكورس (قائمة التشغيل أو الصفحة)', { group: 'details' }),
+    urlField('playlistUrl', 'رابط قائمة التشغيل على يوتيوب', {
+      group: 'lessons',
+      hint: 'الصق الرابط ودوس «اسحب الفيديوهات». الشرح اللي كتبته بيفضل لو سحبت تاني.',
+    }),
+    lessonsField('lessons', 'الفيديوهات وشرح كل واحد', { group: 'lessons' }),
     orderField(),
     publishedField(),
   ],

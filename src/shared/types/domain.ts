@@ -53,6 +53,9 @@ export type Opportunity = ItemBase & {
   published: boolean;
 };
 
+/** One video of a course timeline. `note` is the short explanation shown under it. */
+export type Lesson = { videoId: string; title: string; note: string };
+
 export type Course = ItemBase & {
   title: string;
   status: CourseStatus;
@@ -60,6 +63,9 @@ export type Course = ItemBase & {
   duration: string;
   description: string;
   url?: string;
+  /** YouTube playlist the lessons were imported from. */
+  playlistUrl?: string;
+  lessons?: Lesson[];
   order: number;
   published: boolean;
 };

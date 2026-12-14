@@ -5,6 +5,7 @@ import type { FieldDefinition } from '@/shared/schema';
 import { Icon } from '@/shared/ui/Icon';
 import { isoDateFromToday, setInputValue } from '../lib/native-input';
 import { GalleryEditor } from './GalleryEditor.client';
+import { LessonsEditor } from './LessonsEditor.client';
 import { ThumbnailEditor } from './ThumbnailEditor.client';
 
 interface FieldRendererProps {
@@ -222,6 +223,18 @@ export function FieldRenderer({ field, value, error, hidden }: FieldRendererProp
 
   if (field.type === 'images') {
     return <GalleryEditor field={field} value={value} error={error} hidden={hidden} />;
+  }
+
+  if (field.type === 'lessons') {
+    return (
+      <div className="field field--full" data-f={field.key} hidden={hidden}>
+        <span className="label">{field.label}</span>
+        <LessonsEditor field={field} value={value} />
+        <small className="err" data-err role={error ? 'alert' : undefined}>
+          {error || ''}
+        </small>
+      </div>
+    );
   }
 
   if (field.type === 'bool') {

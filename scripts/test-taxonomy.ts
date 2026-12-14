@@ -16,7 +16,8 @@ import {
 } from '@/features/opportunities/lib/opportunity-images';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 import { buildApiBundle, buildSiteData } from '@/server/content/public-bundle';
-import { impactLevel } from '@/features/pulse';
+import { buildBadges, impactLevel } from '@/features/pulse';
+import { lessonsFromApiPage, parsePlaylistId, starterNote } from '@/server/youtube/playlist';
 import { pluralAr } from '@/shared/lib/format';
 import { isNewOpportunity } from '@/shared/lib/opportunity-freshness';
 import {
@@ -404,6 +405,34 @@ ok('impact levels use real thresholds and stop at the top level', () => {
     remaining: 15,
   });
   assert.deepEqual(impactLevel(20), { title: 'سفير خوارزم' });
+});
+
+ok('badges are earned only from real facts', () => {
+  const none = buildBadges({ visited: false, returning: false, shared: 0, opens: 0 });
+  assert.equal(none.filter((badge) => badge.earned).length, 0);
+  const some = buildBadges({ visited: true, returning: false, rank: 3, shared: 1, opens: 5 });
+  assert.deepEqual(
+    some.filter((badge) => badge.earned).map((badge) => badge.id),
+    ['welcome', 'early', 'sharer', 'door', 'guide'],
+  );
+});
+
+ok('playlist import: ids, notes and unavailable videos', () => {
+  const id = 'PLabcdefghij1234';
+  assert.equal(parsePlaylistId('https://www.youtube.com/playlist?list=' + id), id);
+  assert.equal(parsePlaylistId('https://youtu.be/dQw4w9WgXcQ?list=' + id), id);
+  assert.equal(parsePlaylistId(id), id);
+  assert.equal(parsePlaylistId('https://youtu.be/dQw4w9WgXcQ'), null);
+  assert.equal(starterNote('https://x.y\n00:00 مقدمة\n\nهنتعلم المتغيرات\nسطر'), 'هنتعلم المتغيرات');
+  assert.deepEqual(
+    lessonsFromApiPage({
+      items: [
+        { snippet: { title: 'Private video', resourceId: { videoId: 'aaaaaaaaaaa' } } },
+        { snippet: { title: 'درس', description: '', resourceId: { videoId: 'bbbbbbbbbbb' } } },
+      ],
+    }),
+    [{ videoId: 'bbbbbbbbbbb', title: 'درس', note: '' }],
+  );
 });
 
 ok('an aborted native share is never treated as a successful share', async () => {

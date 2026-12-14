@@ -1,49 +1,36 @@
 import { getPublicData } from '@/server/content/public-data';
-import { cssVars } from '@/shared/lib/css-vars';
-import { Icon } from '@/shared/ui/Icon';
+import { hasLink } from '@/shared/lib/format';
 import { Courses } from './components/Courses';
 import { HowToFollow } from './components/HowToFollow';
+import { hasTimeline } from './course-model';
 
-/** /courses: "coming soon" banner, how to follow, and the courses we are preparing. */
+/** /courses: every learning path; "how to follow" shows until the first timeline is published. */
 export async function CoursesPage() {
   const data = await getPublicData();
   const youtubeUrl = data.settings.links.youtube || '#';
+  // Ready paths first; the admin's own order is kept within each group.
+  const courses = [...data.courses].sort((a, b) => Number(hasTimeline(b)) - Number(hasTimeline(a)));
+  const ready = courses.some(hasTimeline);
   return (
     <main id="main">
-      <section className="container section" style={{ paddingTop: 52 }}>
-        <div className="card sketch fill-blue pad-xl split" style={{ padding: 44 }}>
-          <div className="stack" style={cssVars({ '--stack': '14px' })}>
-            <span className="chip bg-yellow">قريبًا</span>
-            <h1 className="t-h2">
-              الكورسات{' '}
-              <span className="mark" style={{ background: '#fff' }}>
-                جاية
-              </span>{' '}
-              على الـ Hub
-            </h1>
-            <p className="t-body-lg">
-              هنشغّل الكورسات والامتحانات هنا في تحديث جاي، من غير ما تحتاج تسجل.
-            </p>
-          </div>
-          <div
-            className="sketch fill-yellow hatch cluster"
-            style={{ height: 230, justifyContent: 'center', gap: 24, flex: 1 }}
-          >
-            <Icon name="book" size={90} stroke={1.6} />
-            <Icon name="code" size={70} stroke={1.8} />
-          </div>
-        </div>
+      <header className="container course-head">
+        <p className="t-eyebrow">من غير تسجيل</p>
+        <h1 className="t-h2">
+          مسارات <span className="mark">التعلّم</span>
+        </h1>
+        <p className="t-body-lg muted">
+          كل كورس تايم لاين: الفيديوهات بالترتيب، وتحت كل واحد هو بيشرح إيه.
+        </p>
+        {hasLink(youtubeUrl) ? (
+          <a className="btn btn--light sketch" href={youtubeUrl}>
+            تابع القناة ↗
+          </a>
+        ) : null}
+      </header>
+      <section className="container section--tight" aria-label="الكورسات">
+        <Courses courses={courses} />
       </section>
-
-      <HowToFollow youtubeUrl={youtubeUrl} />
-
-      <section className="container section--tight">
-        <p className="t-eyebrow">اللي جاي</p>
-        <h2 className="t-h3">
-          بنجهّز <span className="mark">إيه؟</span>
-        </h2>
-        <Courses courses={data.courses} />
-      </section>
+      {ready ? null : <HowToFollow youtubeUrl={youtubeUrl} />}
     </main>
   );
 }

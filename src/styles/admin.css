@@ -1232,3 +1232,47 @@ fieldset.field > legend,
     width: 100%;
   }
 }
+/* Course timeline editor. */
+.lessons {
+  display: grid;
+  gap: 12px;
+}
+.lessons__list {
+  display: grid;
+  gap: 10px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.lessons__row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--white);
+}
+.lessons__row img {
+  width: 112px;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.lessons__fields {
+  display: grid;
+  gap: 8px;
+}
+.lessons__row .list-editor__act {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 620px) {
+  .lessons__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lessons__row img {
+    display: none;
+  }
+}

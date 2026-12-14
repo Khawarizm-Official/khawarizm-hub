@@ -81,6 +81,23 @@ function fieldProperty(field: FieldDefinition) {
         maxItems: field.maxItems || DEFAULT_LINES_MAX_ITEMS,
         description,
       };
+    case 'lessons':
+      return {
+        type: 'array',
+        maxItems: field.maxItems || 200,
+        items: {
+          type: 'object',
+          properties: {
+            videoId: { type: 'string', description: '11-character YouTube video id' },
+            title: { type: 'string', maxLength: 200 },
+            note: { type: 'string', maxLength: 500 },
+          },
+          required: ['videoId', 'title'],
+          additionalProperties: false,
+        },
+        description:
+          description + ' Replaces the whole list. Only use real video ids that were given to you.',
+      };
     case 'date':
       return { type: 'string', description: description + ' (YYYY-MM-DD or empty)' };
     case 'url':

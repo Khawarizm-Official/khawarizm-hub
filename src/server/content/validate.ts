@@ -81,6 +81,24 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
       }
       return unique;
     }
+    case 'lessons': {
+      if (!Array.isArray(value)) throw new FieldError('قائمة الفيديوهات غير صالحة');
+      const maxItems = field.maxItems || 200;
+      if (value.length > maxItems) throw new FieldError(`الحد ${maxItems} فيديو`);
+      const seen = new Set<string>();
+      return value.flatMap((entry) => {
+        const lesson = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+        const videoId = asText(lesson.videoId);
+        const title = asText(lesson.title);
+        const note = asText(lesson.note);
+        if (!/^[\w-]{11}$/.test(videoId)) throw new FieldError('في فيديو رابطه غير صالح');
+        if (!title || title.length > 200) throw new FieldError('كل فيديو محتاج عنوان (لحد ٢٠٠ حرف)');
+        if (note.length > 500) throw new FieldError('شرح الفيديو طويل (الحد ٥٠٠ حرف)');
+        if (seen.has(videoId)) return [];
+        seen.add(videoId);
+        return [{ videoId, title, note }];
+      });
+    }
     case 'date': {
       const date = asText(value);
       if (date && !DATE_PATTERN.test(date)) throw new FieldError('تاريخ غير صالح');
@@ -98,7 +116,7 @@ function cleanValue(field: FieldDefinition, value: unknown): unknown {
 function emptyValueOf(field: FieldDefinition): unknown {
   if (field.defaultValue !== undefined) return field.defaultValue;
   if (field.type === 'bool') return false;
-  return field.type === 'lines' || field.type === 'images' ? [] : '';
+  return ['lines', 'images', 'lessons'].includes(field.type) ? [] : '';
 }
 
 const isEmpty = (value: unknown) =>
