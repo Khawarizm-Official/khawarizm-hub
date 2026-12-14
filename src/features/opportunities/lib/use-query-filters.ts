@@ -40,6 +40,9 @@ export function useQueryFilters(
       setOrDelete('country', filters.country, filters.country === ALL);
       setOrDelete('q', filters.q, !filters.q);
       setOrDelete('new', '1', !filters.new);
+      setOrDelete('free', '1', !filters.free);
+      setOrDelete('week', '1', !filters.week);
+      setOrDelete('sort', filters.sort, filters.sort === 'latest');
       // Category selection has its own URL and must never be written as a filter.
       params.delete('type');
 

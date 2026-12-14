@@ -47,29 +47,6 @@
   .site-footer__brand {
     grid-column: 1/-1;
   }
-  .filters__search {
-    flex-wrap: wrap;
-  }
-  .filters__row {
-    align-items: flex-start;
-  }
-  .filters__row .choice,
-  .category-nav {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-block: 8px;
-    scroll-snap-type: x proximity;
-  }
-  .filters__row .choice {
-    flex: 1;
-    min-width: 0;
-  }
-  .filters__row .choice .chip,
-  .category-nav .chip {
-    min-height: 40px;
-    flex: none;
-    scroll-snap-align: start;
-  }
   .crumbs__current {
     max-width: 42vw;
   }

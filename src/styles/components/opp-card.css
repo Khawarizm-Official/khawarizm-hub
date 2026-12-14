@@ -336,48 +336,6 @@
   font: 700 15px/24px var(--font-ui);
 }
 
-/* Category navigation and filters */
-.category-chip {
-  --cat-accent: var(--ink);
-  --cat-ink: var(--ink);
-  --cat-surface: var(--white);
-  position: relative;
-  gap: 8px;
-  transition:
-    transform 0.18s var(--ease),
-    background 0.18s var(--ease),
-    box-shadow 0.18s var(--ease);
-}
-.category-chip:hover {
-  transform: translateY(-2px);
-  background: var(--cat-surface);
-}
-.category-chip__dot {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 auto;
-  border: 1.5px solid var(--ink);
-  border-radius: 50%;
-  background: var(--cat-accent);
-}
-.category-chip__dot--all {
-  background: var(--gold);
-}
-.category-chip.is-active {
-  background: var(--cat-surface);
-  color: var(--cat-ink);
-  box-shadow: inset 0 -3px 0 var(--cat-accent);
-}
-.category-filter {
-  border-color: color-mix(in srgb, var(--cat-ink) 65%, var(--ink));
-  background: color-mix(in srgb, var(--cat-surface) 58%, var(--white));
-}
-.choice input:checked + .chip.category-filter {
-  background: var(--cat-surface);
-  color: var(--cat-ink);
-  box-shadow: inset 0 -3px 0 var(--cat-accent);
-}
-
 @media (max-width: 900px) {
   .opp-hero {
     grid-template-columns: 1fr;
@@ -420,9 +378,6 @@
   .opp-hero__meta > div:last-child {
     padding-inline: 0;
     border-inline-end: 0;
-  }
-  .category-nav {
-    gap: 8px;
   }
 }
 

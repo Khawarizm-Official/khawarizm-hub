@@ -462,4 +462,15 @@ ok('home playground prints what the code on screen says', () => {
   assert.equal(runSample('loop', values).length, 5);
 });
 
+ok('list filters: free, closing this week and nearest deadline first', () => {
+  const item = (id: string, funding: string, daysLeft?: number, status = 'open') =>
+    ({ id, funding, daysLeft, status, type: 'grant', title: id }) as unknown as Opportunity;
+  const items = [item('a', 'paid', 30), item('b', 'free'), item('c', 'free', 3), item('d', 'free', 2, 'ended')];
+  const ids = (patch: object) =>
+    filterOpportunities(items, { ...EMPTY_FILTERS, ...patch }).map((entry) => entry.id).join('');
+  assert.equal(ids({ free: true }), 'bcd');
+  assert.equal(ids({ week: true }), 'c');
+  assert.equal(ids({ sort: 'deadline' }), 'cabd');
+});
+
 console.log(`all ${n} passed`);

@@ -6,7 +6,7 @@ import { pluralAr, type ArabicPluralForms } from '@/shared/lib/format';
 import { useVisitorState } from '@/shared/lib/visitor';
 import { taxonomy } from '@/shared/schema';
 import type { Opportunity } from '@/shared/types/domain';
-import { Icon } from '@/shared/ui/Icon';
+import { Icon, type IconName } from '@/shared/ui/Icon';
 import {
   ALL,
   EMPTY_FILTERS,
@@ -16,11 +16,15 @@ import {
 import { useQueryFilters } from '../lib/use-query-filters';
 import { OpportunityCard } from './OpportunityCard';
 
-type FilterKey = Exclude<keyof OpportunityFilters, 'q' | 'new'>;
+const SELECTS: { key: 'status' | 'country'; label: string; all: string; options: Record<string, string> }[] = [
+  { key: 'status', label: 'الحالة', all: 'كل الحالات', options: taxonomy.statuses },
+  { key: 'country', label: 'الدولة', all: 'كل الدول', options: taxonomy.countries },
+];
 
-const FILTER_GROUPS: { key: FilterKey; label: string; options: Record<string, string> }[] = [
-  { key: 'status', label: 'الحالة', options: taxonomy.statuses },
-  { key: 'country', label: 'الدولة', options: taxonomy.countries },
+const TOGGLES: { key: 'free' | 'week' | 'new'; label: string; icon: IconName }[] = [
+  { key: 'free', label: 'مجانية', icon: 'check' },
+  { key: 'week', label: 'بتقفل خلال أسبوع', icon: 'clock' },
+  { key: 'new', label: 'الجديد من آخر زيارة', icon: 'bell' },
 ];
 
 const RESULT_FORMS: ArabicPluralForms = {
@@ -62,77 +66,85 @@ export function OpportunityList({
     resetFilters,
   } = useQueryFilters(initialFilters, lockType, filters);
   const visitor = useVisitorState();
-  // A category page keeps its own category: switching happens through the category links above.
-  const groups = FILTER_GROUPS;
   const list = useMemo(
     () => filterOpportunities(opportunities, state, limit, visitor.prevVisit),
     [opportunities, state, limit, visitor.prevVisit],
   );
-  const hasActiveFilters =
-    state.status !== ALL ||
-    state.country !== ALL ||
-    !!state.q.trim() ||
-    state.new ||
-    (!lockType && state.type !== ALL);
+  // What is narrowing the list right now, each removable on its own.
+  const applied: { label: string; clear: Partial<OpportunityFilters> }[] = [];
+  if (state.q.trim()) applied.push({ label: `«${state.q.trim()}»`, clear: { q: '' } });
+  for (const select of SELECTS) {
+    const value = state[select.key];
+    if (value !== ALL)
+      applied.push({ label: select.options[value] || value, clear: { [select.key]: ALL } });
+  }
+  for (const toggle of TOGGLES) {
+    if (state[toggle.key]) applied.push({ label: toggle.label, clear: { [toggle.key]: false } });
+  }
+  const update = (patch: Partial<OpportunityFilters>) =>
+    setFilters((current) => ({ ...current, ...patch }));
 
   return (
     <>
       {filters ? (
-        <>
-          <div className="filters__search">
-            <label className="search sketch">
-              <span className="visually-hidden">بحث</span>
-              <Icon name="search" size={22} />
-              <input
-                type="search"
-                placeholder="ابحث باسم الفرصة أو الجهة أو نوعها..."
-                value={state.q}
-                onChange={(event) => setFilters((s) => ({ ...s, q: event.target.value }))}
-              />
-            </label>
+        <div className="finder card sketch" role="search">
+          <label className="finder__search">
+            <span className="visually-hidden">بحث</span>
+            <Icon name="search" size={24} />
+            <input
+              type="search"
+              placeholder="ابحث باسم الفرصة أو الجهة أو نوعها..."
+              value={state.q}
+              onChange={(event) => update({ q: event.target.value })}
+            />
+          </label>
+          <div className="finder__row">
+            <div className="finder__toggles" role="group" aria-label="فلاتر سريعة">
+              {TOGGLES.map((toggle) => (
+                <button
+                  type="button"
+                  key={toggle.key}
+                  className="finder__toggle"
+                  aria-pressed={state[toggle.key]}
+                  onClick={() => update({ [toggle.key]: !state[toggle.key] })}
+                >
+                  <Icon name={toggle.icon} size={16} />
+                  {toggle.label}
+                </button>
+              ))}
+            </div>
+            <div className="finder__selects">
+              {SELECTS.map((select) => (
+                <label key={select.key}>
+                  <span>{select.label}</span>
+                  <select
+                    value={state[select.key]}
+                    onChange={(event) => update({ [select.key]: event.target.value })}
+                  >
+                    <option value={ALL}>{select.all}</option>
+                    {Object.entries(select.options).map(([value, text]) => (
+                      <option key={value} value={value}>
+                        {text}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <label>
+                <span>الترتيب</span>
+                <select
+                  value={state.sort}
+                  onChange={(event) =>
+                    update({ sort: event.target.value as OpportunityFilters['sort'] })
+                  }
+                >
+                  <option value="latest">الأحدث</option>
+                  <option value="deadline">الأقرب قفلًا</option>
+                </select>
+              </label>
+            </div>
           </div>
-          <div className="filters__new">
-            <button
-              type="button"
-              className={'chip chip--sm' + (state.new ? ' bg-yellow' : '')}
-              aria-pressed={state.new}
-              onClick={() => setFilters((current) => ({ ...current, new: !current.new }))}
-            >
-              <Icon name={state.new ? 'close' : 'bell'} size={15} />
-              الجديد من آخر زيارة
-            </button>
-          </div>
-          <div className="filters">
-            {groups.map((group) => {
-              const choices: [string, string][] = [[ALL, 'الكل'], ...Object.entries(group.options)];
-              return (
-                <div className="filters__row" key={group.key}>
-                  <span className="filters__label">{group.label}</span>
-                  <div className="choice">
-                    {choices.map(([value, text]) => {
-                      const id = `f-${group.key}-${value}`;
-                      return (
-                        <span key={value} style={{ display: 'contents' }}>
-                          <input
-                            type="radio"
-                            name={group.key}
-                            id={id}
-                            value={value}
-                            checked={state[group.key] === value}
-                            onChange={() => setFilters((s) => ({ ...s, [group.key]: value }))}
-                          />
-                          <label className="chip" htmlFor={id}>
-                            {text}
-                          </label>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
+        </div>
       ) : null}
 
       {filters ? (
@@ -140,7 +152,19 @@ export function OpportunityList({
           <p className="results__count" aria-live="polite">
             عدد الفرص: {pluralAr(list.length, RESULT_FORMS)}
           </p>
-          {hasActiveFilters ? (
+          {applied.map((entry) => (
+            <button
+              type="button"
+              className="results__tag"
+              key={entry.label}
+              aria-label={'شيل فلتر ' + entry.label}
+              onClick={() => update(entry.clear)}
+            >
+              {entry.label}
+              <Icon name="close" size={13} />
+            </button>
+          ))}
+          {applied.length > 1 ? (
             <button type="button" className="results__clear" onClick={resetFilters}>
               امسح الفلاتر
             </button>
@@ -158,13 +182,15 @@ export function OpportunityList({
         <div className="empty card sketch">
           <Icon name="search" size={54} stroke={1.8} />
           <h3 className="t-h3">مفيش فرص بالشكل ده دلوقتي</h3>
-          <p className="muted">جرّب تغيّر الفلتر أو كلمة البحث.</p>
+          <p className="muted">
+            جرّب تغيّر الفلتر أو كلمة البحث، ولو عارف فرصة ناقصة ابعتهالنا.
+          </p>
           <div className="cluster mt-2" style={{ justifyContent: 'center' }}>
             <button type="button" className="btn sketch" onClick={resetFilters}>
               امسح الفلاتر
             </button>
-            <Link className="btn btn--light sketch" href="/opportunities">
-              كل الفرص
+            <Link className="btn btn--light sketch" href="/community#suggest">
+              اقترح فرصة
             </Link>
           </div>
         </div>
