@@ -54,16 +54,16 @@ export function CounterCard({ stats, visit }: CounterCardProps) {
   const todayCount = Math.max(stats?.today || 0, visit?.today || 0);
 
   return (
-    <div className="counter sketch" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-      <h2 className="counter__eyebrow" id="pulse-title">
+    <div className="vcount sketch" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+      <h2 className="vcount__eyebrow" id="pulse-title">
         <span className="live-dot" aria-hidden="true" />
         نبض خوارزم · مباشر
       </h2>
-      <p className="counter__big">
+      <p className="vcount__big">
         {todayCount > 0 ? <RollingNumber value={todayCount} /> : <span>…</span>}
       </p>
-      <p className="counter__label">{pluralAr(todayCount, TODAY_FORMS)}</p>
-      <p className="counter__you">
+      <p className="vcount__label">{pluralAr(todayCount, TODAY_FORMS)}</p>
+      <p className="vcount__you">
         {visit?.rank ? (
           <>
             وإنت الزائر رقم <b>{arabicNumber(visit.rank)}</b> النهارده
@@ -81,14 +81,14 @@ export function CounterCard({ stats, visit }: CounterCardProps) {
         <>
           <button
             type="button"
-            className="counter__tab"
+            className="vcount__tab"
             aria-expanded={open}
             aria-controls="pulse-drawer"
             onClick={() => setOpen((value) => !value)}
           >
             {open ? 'إغلاق ×' : 'الشهر والسنة'}
           </button>
-          <dl className="counter__drawer" id="pulse-drawer" data-open={open}>
+          <dl className="vcount__drawer" id="pulse-drawer" data-open={open}>
             <div>
               <dt>زوار الشهر ده</dt>
               <dd>{arabicNumber(Math.max(stats.month, todayCount))}</dd>

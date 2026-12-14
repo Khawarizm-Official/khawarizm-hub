@@ -4,7 +4,7 @@
   gap: var(--gap);
   grid-template-columns: minmax(0, 1fr);
 }
-.counter {
+.vcount {
   --fill: var(--ink);
   display: flex;
   flex-direction: column;
@@ -15,12 +15,12 @@
   color: var(--white);
   text-align: center;
 }
-.counter::before {
+.vcount::before {
   background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1.3px, transparent 1.3px);
   background-size: 18px 18px;
   box-shadow: -7px 7px 0 var(--gold);
 }
-.counter__eyebrow {
+.vcount__eyebrow {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -28,17 +28,17 @@
   font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
   color: var(--night-text);
 }
-.counter__big {
+.vcount__big {
   margin: 6px 0 0;
   font: 800 clamp(80px, 10vw, 132px) / 1.2 var(--font-display);
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
-.counter__label {
+.vcount__label {
   margin: 0;
   font: 700 var(--fs-h4)/var(--lh-h4) var(--font-ui);
 }
-.counter__you {
+.vcount__you {
   margin: 14px 0 0;
   padding: 4px 18px;
   border: 2px dashed var(--night-line);
@@ -46,7 +46,7 @@
   font: 400 var(--fs-small)/var(--lh-small) var(--font-body);
   color: var(--night-text);
 }
-.counter__you b {
+.vcount__you b {
   margin-inline: 4px;
   font: 800 19px/1.4 var(--font-display);
   color: var(--white);
@@ -69,7 +69,7 @@
   display: block;
   height: 1.2em;
 }
-.counter__tab {
+.vcount__tab {
   /* Physical `left` (the RTL end side): vertical writing mode flips logical insets. */
   position: absolute;
   z-index: 3;
@@ -85,7 +85,7 @@
   font: 600 var(--fs-label)/var(--lh-label) var(--font-ui);
   cursor: pointer;
 }
-.counter__drawer {
+.vcount__drawer {
   position: absolute;
   z-index: 2;
   inset-block: 14px;
@@ -109,16 +109,16 @@
     transform 0.2s var(--ease),
     visibility 0.2s;
 }
-.counter__drawer[data-open='true'] {
+.vcount__drawer[data-open='true'] {
   visibility: visible;
   opacity: 1;
   transform: none;
 }
-.counter__drawer dt {
+.vcount__drawer dt {
   font: 500 var(--fs-small)/var(--lh-small) var(--font-ui);
   color: var(--ink-soft);
 }
-.counter__drawer dd {
+.vcount__drawer dd {
   margin: 0;
   font: 800 34px/1.4 var(--font-display);
 }
@@ -211,7 +211,7 @@
 }
 
 @media (max-width: 430px) {
-  .counter {
+  .vcount {
     min-height: 300px;
     padding: 28px 44px;
   }
