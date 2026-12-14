@@ -16,6 +16,7 @@ import {
 } from '@/features/opportunities/lib/opportunity-images';
 import { opportunityTypeKeys, taxonomy } from '@/shared/schema';
 import { buildApiBundle, buildSiteData } from '@/server/content/public-bundle';
+import { runSample } from '@/features/home/lib/playground';
 import { buildBadges, impactLevel } from '@/features/pulse';
 import { lessonsFromApiPage, parsePlaylistId, starterNote } from '@/server/youtube/playlist';
 import { pluralAr } from '@/shared/lib/format';
@@ -451,6 +452,14 @@ ok('an aborted native share is never treated as a successful share', async () =>
     }),
     'failed',
   );
+});
+
+ok('home playground prints what the code on screen says', () => {
+  const values = { name: '  ', hours: 1, times: 9 };
+  assert.match(runSample('vars', values)[0], /بطل/);
+  assert.match(runSample('vars', { ...values, name: 'منى' })[0], /منى/);
+  assert.notEqual(runSample('if', values)[0], runSample('if', { ...values, hours: 2 })[0]);
+  assert.equal(runSample('loop', values).length, 5);
 });
 
 console.log(`all ${n} passed`);

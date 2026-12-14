@@ -23,7 +23,7 @@ export async function HomePage() {
       <ClosingSoon opportunities={data.opportunities} />
       <LatestOpportunities opportunities={data.opportunities} />
       <HowItWorks />
-      <Services channelUrl={channelUrl} />
+      <Services channelUrl={channelUrl} courses={data.courses} />
       <CommunityBand links={data.settings.links} />
     </main>
   );
