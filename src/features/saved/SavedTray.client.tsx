@@ -37,7 +37,10 @@ export function SavedTray() {
       return;
     }
     showToast({
-      message: `${daysLeftLabel(first.days!)} على «${first.item.title}» اللي حفظتها.`,
+      tone: 'reminder',
+      variant: 'sheet',
+      title: daysLeftLabel(first.days!),
+      message: `على «${first.item.title}» اللي حفظتها. لسه تلحق.`,
       action: { label: 'افتح محفوظاتي', onClick: () => dialog.current?.showModal() },
     });
   }, [first?.item.id]); // eslint-disable-line react-hooks/exhaustive-deps
