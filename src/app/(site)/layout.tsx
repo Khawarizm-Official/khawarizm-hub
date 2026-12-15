@@ -1,4 +1,4 @@
-import { PulseBeacon } from '@/features/pulse';
+import { BadgeUnlock, PulseBeacon } from '@/features/pulse';
 import { SavedTray } from '@/features/saved';
 import { getPublicData } from '@/server/content/public-data';
 import { buildSiteJsonLd } from '@/shared/seo/json-ld';
@@ -25,6 +25,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {children}
       <Footer links={links} />
       <Toast />
+      <BadgeUnlock />
     </>
   );
 }

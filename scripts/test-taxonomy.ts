@@ -20,6 +20,7 @@ import { runSample } from '@/features/home/lib/playground';
 import { deadlineCalendarUrl } from '@/features/opportunities/lib/calendar';
 import { parseSaved } from '@/features/saved/saved-store';
 import { buildBadges, impactLevel } from '@/features/pulse';
+import { nextUnlock, parseSeen } from '@/features/pulse/unlocks';
 import {
   apiFailureMessage,
   lessonsFromApiPage,
@@ -519,6 +520,14 @@ ok('channel numbers respect a hidden subscriber count', () => {
     toChannelStats({ statistics: { hiddenSubscriberCount: true, viewCount: '10', videoCount: '2' } }),
     { subscribers: null, views: 10, videos: 2 },
   );
+});
+
+ok('each important badge is celebrated once, quiet ones never', () => {
+  const badges = buildBadges({ visited: true, returning: true, shared: 1, opens: 1 });
+  assert.equal(nextUnlock(badges, [])?.id, 'sharer');
+  assert.equal(nextUnlock(badges, ['sharer'])?.id, 'door');
+  assert.equal(nextUnlock(badges, ['sharer', 'door']), null);
+  assert.deepEqual(parseSeen('broken'), []);
 });
 
 console.log(`all ${n} passed`);
