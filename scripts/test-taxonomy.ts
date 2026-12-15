@@ -531,3 +531,37 @@ ok('each important badge is celebrated once, quiet ones never', () => {
 });
 
 console.log(`all ${n} passed`);
+
+/* ---- Markdown renderer for lesson descriptions: safe by construction ---- */
+{
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createElement } = await import('react');
+  const { Markdown } = await import('@/shared/lib/markdown');
+  const html = renderToStaticMarkup(
+    createElement(Markdown, {
+      text: [
+        '## عنوان',
+        'نص **عريض** و `code` و [رابط](https://example.com)',
+        '[خطر](javascript:alert(1)) <script>x</script>',
+        '- واحد',
+        '- اتنين',
+        '```go',
+        'fmt.Println("<hi>")',
+        '```',
+        '| أ | ب |',
+        '|---|---|',
+        '| 1 | 2 |',
+      ].join('\n'),
+    }),
+  );
+  assert.match(html, /<h4>عنوان<\/h4>/);
+  assert.match(html, /<strong>عريض<\/strong>/);
+  assert.match(html, /<a href="https:\/\/example\.com"/);
+  assert.ok(!/href="javascript/i.test(html), 'unsafe links are not linked');
+  assert.ok(!/<script/i.test(html), 'raw HTML is escaped');
+  assert.match(html, /<pre dir="ltr" data-lang="go"/);
+  assert.match(html, /&lt;hi&gt;/);
+  assert.match(html, /<li>واحد<\/li>/);
+  assert.match(html, /<th>أ<\/th>/);
+  console.log('ok   markdown: headings, lists, tables, code blocks; unsafe links and HTML neutralised');
+}

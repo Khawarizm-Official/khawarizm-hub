@@ -22,6 +22,12 @@ const MAX_LIST_OFFSET = 1e6;
 const MAX_LIST_LIMIT = 50;
 const DEFAULT_LIST_LIMIT = 20;
 
+/** `expectedVersion` from tool arguments (undefined when not sent). */
+export const versionArg = (args: Args): number | undefined =>
+  args.expectedVersion === undefined || args.expectedVersion === null
+    ? undefined
+    : Number(args.expectedVersion);
+
 export const denied = (action: string, what: string) =>
   new ToolError(`Not allowed: ${action} on ${what} for this token.`, { denied: true });
 
@@ -38,7 +44,7 @@ function checkFields(
   const forbidden: string[] = [];
   const unknown: string[] = [];
   for (const key of Object.keys(args)) {
-    if (key === 'id' || key === 'published') continue;
+    if (key === 'id' || key === 'published' || key === 'dryRun' || key === 'expectedVersion') continue;
     const field = known.get(key);
     if (!field) unknown.push(key);
     else if (field.readonly || permissions.denyFields.includes(key)) forbidden.push(key);
@@ -47,6 +53,25 @@ function checkFields(
     throw new ToolError('Not allowed to set: ' + forbidden.join(', '), { denied: true });
   }
   return unknown;
+}
+
+const preview = (value: unknown): unknown => {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text && text.length > 160 ? text.slice(0, 157) + '...' : value;
+};
+
+/** Field-by-field difference between two versions of an item (long values are shortened). */
+export function diffItems(before: StoredItem, after: StoredItem) {
+  const skip = new Set(['updatedAt', 'version', 'createdAt', 'publishedAt']);
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  const changes: Array<{ field: string; from: unknown; to: unknown }> = [];
+  for (const key of keys) {
+    if (skip.has(key)) continue;
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      changes.push({ field: key, from: preview(before[key]), to: preview(after[key]) });
+    }
+  }
+  return changes;
 }
 
 async function readTool(
@@ -80,18 +105,31 @@ async function deleteTool(
   const definition = collections[name];
   const current = await content.get(name, String(args.id || ''));
   ctx.id = current.id;
+  const expectedVersion = versionArg(args);
+  if (args.dryRun === true) {
+    return {
+      status: 'dry_run',
+      id: current.id,
+      version: content.versionOf(current),
+      wouldDelete: titleOf(definition, current),
+    };
+  }
+  checkQuota(token);
+  ctx.write = true;
+  ctx.collection = name;
   if (mode === 'approval') {
     const proposal = await propose(token, {
       kind: 'delete',
       collection: name,
       targetId: current.id,
+      baseVersion: expectedVersion,
       summary: 'حذف: ' + titleOf(definition, current),
     });
     await countWrite(token);
     ctx.status = 'pending';
     return { status: 'pending_approval', proposalId: proposal.id };
   }
-  await content.remove(name, current.id);
+  await content.remove(name, current.id, { by: token.name, expectedVersion });
   await countWrite(token);
   return { status: 'deleted', id: current.id };
 }
@@ -107,10 +145,19 @@ interface WriteState {
   unpublishRequested: boolean;
   notes: string[];
   ctx: ToolContext;
+  args: Args;
+  dryRun: boolean;
 }
 
 async function createTool(state: WriteState) {
   const { token, name, definition, mode, publishMode, input, publishRequested, notes, ctx } = state;
+  if (state.dryRun) {
+    const valid = cleanFields(definition.fields, input);
+    return { status: 'dry_run', valid: true, item: valid, notes };
+  }
+  checkQuota(token);
+  ctx.write = true;
+  ctx.collection = name;
   if (mode === 'approval') {
     const payload = cleanFields(definition.fields, {
       ...input,
@@ -129,12 +176,12 @@ async function createTool(state: WriteState) {
     ctx.status = 'pending';
     return { status: 'pending_approval', proposalId: proposal.id, notes };
   }
-  let item = await content.create(name, { ...input, published: false });
+  let item = await content.create(name, { ...input, published: false }, { by: token.name });
   let status = 'created';
   ctx.id = item.id;
   if (publishRequested) {
     if (publishMode === 'allow') {
-      item = await content.update(name, item.id, { published: true });
+      item = await content.update(name, item.id, { published: true }, { by: token.name });
       status = 'created_and_published';
     } else if (publishMode === 'approval') {
       const proposal = await propose(token, {
@@ -150,7 +197,7 @@ async function createTool(state: WriteState) {
     }
   }
   await countWrite(token);
-  return { status, item, notes };
+  return { status, item, version: content.versionOf(item), notes };
 }
 
 async function updateTool(state: WriteState, id: unknown) {
@@ -166,7 +213,25 @@ async function updateTool(state: WriteState, id: unknown) {
     } else if (publishMode === 'approval') publishNeedsApproval = true;
     else notes.push('Publishing ignored: not allowed for this token.');
   }
-  if (!Object.keys(patch).length && !publishNeedsApproval) return { status: 'unchanged', notes };
+  if (!Object.keys(patch).length && !publishNeedsApproval) {
+    return { status: 'unchanged', version: content.versionOf(current), notes };
+  }
+  const expectedVersion = versionArg(state.args);
+  if (state.dryRun) {
+    const editable = definition.fields.filter((field) => !field.readonly);
+    cleanFields(editable, patch, { partial: true });
+    const { current: before, next } = await content.previewUpdate(name, current.id, patch);
+    return {
+      status: 'dry_run',
+      id: current.id,
+      version: content.versionOf(before),
+      changes: diffItems(before, next),
+      notes,
+    };
+  }
+  checkQuota(token);
+  ctx.write = true;
+  ctx.collection = name;
   if (mode === 'approval') {
     const editable = definition.fields.filter((field) => !field.readonly);
     const payload = cleanFields(editable, patch, { partial: true });
@@ -175,6 +240,7 @@ async function updateTool(state: WriteState, id: unknown) {
       collection: name,
       targetId: current.id,
       payload,
+      baseVersion: expectedVersion,
       summary: 'تعديل: ' + titleOf(definition, current),
     });
     await countWrite(token);
@@ -182,7 +248,9 @@ async function updateTool(state: WriteState, id: unknown) {
     return { status: 'pending_approval', proposalId: proposal.id, notes };
   }
   let item = current;
-  if (Object.keys(patch).length) item = await content.update(name, current.id, patch);
+  if (Object.keys(patch).length) {
+    item = await content.update(name, current.id, patch, { by: token.name, expectedVersion });
+  }
   if (publishNeedsApproval) {
     const proposal = await propose(token, {
       kind: 'update',
@@ -194,7 +262,7 @@ async function updateTool(state: WriteState, id: unknown) {
     notes.push(`Changes saved. Publishing waits for owner approval (proposal ${proposal.id}).`);
   }
   await countWrite(token);
-  return { status: 'updated', item, notes };
+  return { status: 'updated', item, version: content.versionOf(item), notes };
 }
 
 /** Runs one collection tool (list, get, create, update or delete) for a token. */
@@ -211,9 +279,6 @@ export async function runCollectionTool(
 
   const mode = permissions[action];
   if (mode === 'deny' || (action === 'create' && definition.noCreate)) throw denied(action, name);
-  checkQuota(token);
-  ctx.write = true;
-  ctx.collection = name;
   if (action === 'delete') return deleteTool(token, name, mode, args, ctx);
 
   const notes: string[] = [];
@@ -223,6 +288,8 @@ export async function runCollectionTool(
   const input: Args = { ...args };
   delete input.published;
   delete input.id;
+  delete input.dryRun;
+  delete input.expectedVersion;
   const state: WriteState = {
     token,
     name,
@@ -234,6 +301,8 @@ export async function runCollectionTool(
     unpublishRequested: hasPublished && args.published === false,
     notes,
     ctx,
+    args,
+    dryRun: args.dryRun === true,
   };
   return action === 'create' ? createTool(state) : updateTool(state, args.id);
 }

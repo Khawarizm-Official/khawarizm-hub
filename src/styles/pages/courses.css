@@ -175,3 +175,134 @@
   align-items: center;
   gap: 5px;
 }
+
+/* Course sections: a heading between groups of lessons. */
+.timeline__section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 10px;
+  padding: 8px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--gold-soft);
+  font: 800 var(--fs-body)/1.5 var(--font-display);
+}
+.timeline__section .muted {
+  font: 500 var(--fs-small)/1.5 var(--font-body);
+}
+.lesson__more {
+  margin-block: 8px;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.lesson__more summary {
+  cursor: pointer;
+  padding: 8px 14px;
+  font: 700 var(--fs-small)/1.5 var(--font-ui);
+}
+.lesson__more[open] summary {
+  border-bottom: 2px dashed var(--ink);
+}
+.lesson__more .md {
+  padding: 12px 16px 6px;
+}
+.lesson__files {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.lesson__files a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--blue);
+  font: 600 var(--fs-small)/1.5 var(--font-ui);
+}
+
+/* Markdown text (lesson descriptions): Arabic runs right-to-left, code always left-to-right. */
+.md {
+  font: 400 var(--fs-body)/1.9 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.md > * + * {
+  margin-top: 0.8em;
+}
+.md h3,
+.md h4,
+.md h5 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1.5;
+}
+.md h3 {
+  font-size: 1.25em;
+}
+.md ul,
+.md ol {
+  padding-inline-start: 1.4em;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md blockquote {
+  padding: 4px 14px;
+  border-inline-start: 4px solid var(--gold);
+  background: var(--c-yellow);
+  border-radius: 8px;
+}
+.md a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.md code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--c-navy);
+  font: 500 0.9em/1.6 var(--font-mono);
+}
+.md pre.md-code {
+  position: relative;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--night);
+  color: var(--night-text);
+  text-align: left;
+}
+.md pre.md-code[data-lang]::before {
+  content: attr(data-lang);
+  display: block;
+  margin-bottom: 6px;
+  color: var(--gold);
+  font: 600 12px/1 var(--font-mono);
+  text-transform: uppercase;
+}
+.md pre.md-code code {
+  padding: 0;
+  background: none;
+  font: 500 14px/1.7 var(--font-mono);
+  white-space: pre;
+}
+.md-table {
+  overflow-x: auto;
+}
+.md table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.md th,
+.md td {
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  text-align: start;
+}
+.md th {
+  background: var(--gold-soft);
+}

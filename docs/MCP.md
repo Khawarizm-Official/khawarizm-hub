@@ -27,8 +27,25 @@ Rules enforced by the server (not by the AI's good behavior):
 - Every write, denial and error is written to the audit log (token, tool, item, result). Reads are not logged.
 
 ## Tools (generated from `src/shared/schema/`)
-`get_schema`, `get_my_permissions` (always) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube` · opportunity images: `prepare_opportunity_thumbnail`, `upload_opportunity_thumbnail`, `get_opportunity_thumbnail`.
+`get_schema`, `get_my_permissions` (always) · course, lesson, section, YouTube, history, bulk and approval tools (below) · per content type (opportunities, courses, groups, activities, suggestions): `list_*` (q, limit, offset), `get_*`, `create_*`, `update_*`, `delete_*` · `get_settings`, `update_settings` · `preview_youtube` · opportunity images: `prepare_opportunity_thumbnail`, `upload_opportunity_thumbnail`, `get_opportunity_thumbnail`.
 A new field or content type added to the schema appears in the tools automatically.
+
+### Courses, lessons and sections (v2)
+A course is `lessons` (YouTube videos keyed by their `videoId`, which no tool ever changes) plus optional `sections`. Lesson fields: `title`, `note` (short line), `description` (long Markdown), `sectionId`, `resources[]` (`{title,url,kind}` links; nothing is uploaded).
+- Read: `list_course_lessons` (q, sectionId, brief), `get_course_lesson`, `list_course_sections`.
+- Write (needs `courses.update`; approval mode queues it): `create_course_lesson`, `update_course_lesson` (only the fields you send change), `bulk_update_lessons` (per-item results, `atomic`), `delete_course_lesson`, `reorder_course_lessons`, `create/update/delete/reorder_course_section`. A whole-list `update_course` also keeps fields you omit for lessons that already exist (matched by `videoId`).
+- YouTube: `get_youtube_playlist`, `preview_youtube_playlist` (what a sync would add), `sync_youtube_playlist` (appends new videos, never touches existing lesson text; `reorder: "follow_playlist"` optional), `get_youtube_video`. Without `YOUTUBE_API_KEY` only the newest 15 playlist videos are readable (`partial: true`). While a course follows its playlist (`autoSync` on) the public timeline can still use the playlist order and a deleted lesson returns on the next sync; the tools say so in `notes`.
+- Description format: Markdown (headings, lists, tables, links, bold/italic, inline code, blockquotes, fenced code blocks with a language). Text is RTL, code blocks LTR; there is no token colouring.
+
+### Safety, history and bulk
+- Every item has a `version` (1 on creation, +1 per save). Pass `expectedVersion` on update/delete/lesson tools to get a `version_conflict` instead of overwriting a newer change.
+- `dryRun: true` on create/update/delete/lesson/bulk/rollback tools saves nothing. `validate_content` and `preview_content_update` check fields and show a before/after diff.
+- `get_content_history`, `get_content_version`, `rollback_content`: each save keeps a snapshot (newest 20 per item; stored in `hub_items` as `history:<id>`, no migration). Rollback creates a new version and does not restore `published`. Deleted items keep their last snapshot.
+- `bulk_update_opportunities|courses|groups|activities` (up to 50, per-item results, `atomic`), `publish_<item>` / `unpublish_<item>` (`id` or `ids`) follow the separate publish permission.
+- Approvals: `list_my_proposals`, `get_proposal`. A proposal made against a version fails (`failed`) if the item changed before approval.
+
+### Response contract
+Every tool returns `{ success, data, error, message }`. On failure `success=false`, `data=null`, `error={code,message,fields?}` (`forbidden`, `not_found`, `validation_failed`, `version_conflict`, `tool_error`, ...). Writes return the saved object/lesson and its `version`.
 
 ### Writing clear opportunity details
 

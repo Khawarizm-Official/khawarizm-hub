@@ -24,12 +24,14 @@ export function listProposals(): Promise<Proposal[]> {
 }
 
 async function applyProposal(proposal: Proposal): Promise<void> {
-  const { kind, collection, targetId, payload, group } = proposal;
+  const { kind, collection, targetId, payload, group, baseVersion } = proposal;
+  const options = { by: 'approval:' + proposal.tokenName, expectedVersion: baseVersion };
   if (kind === 'create' && collection)
-    proposal.result = (await content.create(collection, payload)).id;
+    proposal.result = (await content.create(collection, payload, options)).id;
   else if (kind === 'update' && collection && targetId)
-    await content.update(collection, targetId, payload);
-  else if (kind === 'delete' && collection && targetId) await content.remove(collection, targetId);
+    await content.update(collection, targetId, payload, options);
+  else if (kind === 'delete' && collection && targetId)
+    await content.remove(collection, targetId, options);
   else if (kind === 'settings' && group) {
     const values = cleanFields(settingsSchema[group].fields, payload, { partial: true });
     await content.saveSettings({ [group]: values });

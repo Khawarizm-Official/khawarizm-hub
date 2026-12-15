@@ -98,6 +98,70 @@ async function trim(collection: CollectionName, keep: number): Promise<void> {
   for (const item of items.slice(keep)) await del(collection, item.id);
 }
 
+/* ---- version history: one snapshot per save, kept in `hub_items` under the pseudo-collection
+   `history:<itemId>` (no extra table to migrate). Only the newest HISTORY_KEEP are kept. ---- */
+
+const HISTORY_KEEP = 20;
+const historyCollection = (itemId: string) => 'history:' + itemId;
+const historyId = (version: number) => 'v' + String(version).padStart(6, '0');
+
+export interface HistoryEntry {
+  id: string;
+  itemId: string;
+  collection: CollectionName;
+  version: number;
+  at: string;
+  by: string;
+  action: 'create' | 'update' | 'delete' | 'rollback' | 'baseline';
+  /** The whole item as it was saved at this version. */
+  snapshot: StoredItem;
+}
+
+const history = {
+  async add(entry: Omit<HistoryEntry, 'id'>): Promise<void> {
+    const collection = historyCollection(entry.itemId);
+    const id = historyId(entry.version);
+    await driver.upsert(
+      'hub_items',
+      {
+        collection,
+        id,
+        published: false,
+        sort_order: entry.version,
+        created_at: entry.at,
+        updated_at: entry.at,
+        data: { ...entry, id },
+      },
+      'collection,id',
+    );
+    const rows = await driver.select('hub_items', {
+      columns: 'id',
+      eq: { collection },
+      order: 'id.desc',
+      limit: HISTORY_KEEP + 5,
+    });
+    for (const row of rows.slice(HISTORY_KEEP)) {
+      await driver.delete('hub_items', { eq: { collection, id: String(row.id) } });
+    }
+  },
+  /** Newest first. */
+  async list(itemId: string): Promise<HistoryEntry[]> {
+    const rows = await driver.select('hub_items', {
+      eq: { collection: historyCollection(itemId) },
+      order: 'id.desc',
+      limit: HISTORY_KEEP,
+    });
+    return rows.map((row) => dataOf<HistoryEntry>(row));
+  },
+  async get(itemId: string, version: number): Promise<HistoryEntry | null> {
+    const rows = await driver.select('hub_items', {
+      eq: { collection: historyCollection(itemId), id: historyId(version) },
+      limit: 1,
+    });
+    return rows[0] ? dataOf<HistoryEntry>(rows[0]) : null;
+  },
+};
+
 /* ---- site settings: one row ---- */
 
 async function getSettings(): Promise<SettingsPatch> {
@@ -277,6 +341,7 @@ async function collectionCounts(): Promise<Record<string, CollectionCounts>> {
   });
   const counts: Record<string, CollectionCounts> = {};
   for (const row of rows) {
+    if (String(row.collection).startsWith('history:')) continue;
     const bucket = (counts[String(row.collection)] ||= { total: 0, published: 0, fresh: 0 });
     // Supabase returns the aliased `status`; the JSON file returns the whole row.
     const status = row.status ?? (row.data as { status?: unknown } | undefined)?.status;
@@ -302,6 +367,7 @@ export const db = {
   put,
   del,
   trim,
+  history,
   getSettings,
   setSettings,
   tokens,

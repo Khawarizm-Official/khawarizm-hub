@@ -66,6 +66,8 @@ export interface Proposal {
   targetId?: string;
   group?: AiSettingsGroup;
   payload?: Record<string, unknown>;
+  /** Item version the proposal was made against; approving fails if the item moved on. */
+  baseVersion?: number;
   summary: string;
   decidedAt?: string;
   result?: string;
@@ -74,7 +76,7 @@ export interface Proposal {
 
 /** What `propose()` needs; the rest is filled in. */
 export type ProposalInput = Pick<Proposal, 'kind' | 'summary'> &
-  Partial<Pick<Proposal, 'collection' | 'targetId' | 'group' | 'payload'>>;
+  Partial<Pick<Proposal, 'collection' | 'targetId' | 'group' | 'payload' | 'baseVersion'>>;
 
 export type AuditStatus = 'ok' | 'denied' | 'pending' | 'error';
 

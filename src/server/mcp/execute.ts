@@ -6,6 +6,8 @@ import { latest } from '@/server/youtube';
 import { settings as settingsSchema } from '@/shared/schema';
 import { COLLECTION_TOOLS, describeSchema } from './tools-from-schema';
 import { denied, runCollectionTool, type ToolContext } from './collection-tools';
+import { runContentTool } from './content-tools';
+import { runCourseTool } from './course-tools';
 import { canPrepareThumbnail, canUploadThumbnail } from './thumbnail-permissions';
 import {
   getThumbnailTool,
@@ -74,6 +76,10 @@ export async function executeTool(token: AiToken, name: string, args: Args, ctx:
   const collectionTool = COLLECTION_TOOLS[name];
   if (collectionTool)
     return runCollectionTool(token, collectionTool[0], collectionTool[1], args, ctx);
+  const courseResult = await runCourseTool(token, name, args, ctx);
+  if (courseResult !== undefined) return courseResult;
+  const contentResult = await runContentTool(token, name, args, ctx);
+  if (contentResult !== undefined) return contentResult;
   if (name === 'get_settings') return getSettingsTool(token, args);
   if (name === 'update_settings') return updateSettingsTool(token, args, ctx);
   if (name === 'prepare_opportunity_thumbnail') {

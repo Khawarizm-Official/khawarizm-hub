@@ -11,7 +11,9 @@ export type FieldType =
   | 'bool'
   | 'image'
   | 'images'
-  | 'lessons';
+  | 'lessons'
+  | 'sections'
+  | 'resources';
 
 /** One editable field. Drives validation, the admin form and the AI (MCP) tool schemas. */
 export interface FieldDefinition<Key extends string = string> {
@@ -35,6 +37,8 @@ export interface FieldDefinition<Key extends string = string> {
   ui?: FieldUi;
   /** Admin form only: ready answers offered as one-tap buttons. */
   suggestions?: readonly string[];
+  /** Managed only through the AI (MCP) tools / API: the admin form does not draw it, and saving the form keeps it. */
+  mcpOnly?: boolean;
 }
 
 /**
@@ -57,6 +61,7 @@ export interface FieldOptions {
   default?: string | number | boolean;
   ui?: FieldUi;
   suggestions?: readonly string[];
+  mcpOnly?: boolean;
 }
 
 export interface SelectFieldOptions extends FieldOptions {
@@ -112,6 +117,17 @@ export const imagesField = <Key extends string>(key: Key, label: string, options
 /** Ordered list of course videos: `{ videoId, title, note }`. */
 export const lessonsField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
   buildField(key, label, 'lessons', { maxItems: 200, ...options });
+
+/** Ordered course sections `{ id, title, note }`; edited through the MCP tools. */
+export const sectionsField = <Key extends string>(key: Key, label: string, options?: FieldOptions) =>
+  buildField(key, label, 'sections', { maxItems: 40, mcpOnly: true, ...options });
+
+/** Attached links and files `{ title, url, kind }`; edited through the MCP tools. */
+export const resourcesField = <Key extends string>(
+  key: Key,
+  label: string,
+  options?: FieldOptions,
+) => buildField(key, label, 'resources', { maxItems: 20, mcpOnly: true, ...options });
 
 export const selectField = <Key extends string>(
   key: Key,

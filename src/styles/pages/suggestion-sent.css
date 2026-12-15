@@ -2,12 +2,63 @@
 .narrow {
   max-width: 760px;
 }
+.sent-card {
+  position: relative;
+  overflow: hidden;
+}
+/* A short burst of paper pieces when the page opens. */
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  top: 18%;
+  inset-inline-start: 50%;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  background: hsl(calc(var(--i) * 47), 85%, 58%);
+  opacity: 0;
+  animation: confetti-burst 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--i) * 25ms) both;
+}
+@keyframes confetti-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc((var(--i) - 7) * 34px), calc(120px + (var(--i) % 4) * 36px))
+      rotate(calc(var(--i) * 70deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}
 .sent-steps {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
   margin-bottom: 26px;
+  counter-reset: step;
+}
+.sent-steps li::before {
+  counter-increment: step;
+  content: counter(step, arabic-indic);
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--gold);
+  font: 800 13px/1 var(--font-display);
 }
 .sent-steps li {
   padding: 6px 16px;

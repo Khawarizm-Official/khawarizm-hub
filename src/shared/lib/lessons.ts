@@ -13,7 +13,8 @@ export function syncLessons(saved: Lesson[], incoming: Lesson[], follow: boolean
     ...incoming.map((lesson) => {
       const own = byId.get(lesson.videoId);
       if (!own) return lesson;
-      return { ...lesson, title: own.title || lesson.title, note: own.note || lesson.note };
+      // Everything the admin wrote (title, notes, description, section, resources) wins.
+      return { ...lesson, ...own, title: own.title || lesson.title, note: own.note || lesson.note };
     }),
     ...saved.filter((lesson) => !listed.has(lesson.videoId)),
   ];
