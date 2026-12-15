@@ -16,7 +16,9 @@ export function SaveButton({ item, label = false }: { item: SavedItem; label?: b
       onClick={() => {
         if (toggleSaved(item)) {
           showToast({
-            message: 'اتحفظت ♥ هنفكّرك لما معادها يقرّب.',
+            tone: 'saved',
+            title: 'اتحفظت',
+            message: 'هنفكّرك لما معادها يقرّب.',
             action: { label: 'محفوظاتي', onClick: openSavedTray },
           });
         }

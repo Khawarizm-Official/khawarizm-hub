@@ -49,7 +49,10 @@ export function AfterApplyNudge({ opportunity }: { opportunity: Opportunity }) {
       markVisitorNudged(current.id);
       pending.current = null;
       showToast({
-        message: 'فتحت صفحة التقديم — تعرف حد يقدّم معاك؟',
+        tone: 'share',
+        variant: 'sheet',
+        title: 'تعرف حد يقدّم معاك؟',
+        message: 'فتحت صفحة التقديم. ابعت الفرصة لصاحبك وقدّموا سوا.',
         actions: [
           {
             label: 'ابعتها له',

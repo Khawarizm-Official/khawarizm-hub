@@ -30,7 +30,7 @@ const AiView = dynamic(() => import('./views/ai/AiView.client').then((module) =>
   loading: loadingPanel,
 });
 
-const TOAST_DURATION_MS = 3400;
+const TOAST_DURATION_MS = 4000;
 const NOT_CONFIGURED_MESSAGE =
   'الأدمن مش متظبط: ضيف ADMIN_USERNAME و ADMIN_PASSWORD و SESSION_SECRET في إعدادات البيئة (.env).';
 
@@ -262,7 +262,11 @@ export function AdminApp() {
         ) : null}
       </div>
       {confirmState ? <ConfirmDialog {...confirmState.options} onAnswer={answerConfirm} /> : null}
-      <Toast toast={toastState} onDismiss={() => setToastState(null)} />
+      <Toast
+        toast={toastState}
+        duration={TOAST_DURATION_MS}
+        onDismiss={() => setToastState(null)}
+      />
     </AdminContext.Provider>
   );
 }

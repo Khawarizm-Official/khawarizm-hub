@@ -33,9 +33,10 @@ export function SharedArrival({ opportunity }: { opportunity: Opportunity }) {
 
     const ended = opportunity.status === 'ended';
     showToast({
-      message: ended
-        ? 'الفرصة دي التقديم عليها خلص، بس في زيها مفتوح.'
-        : 'اللينك ده وصلك من حد؟ غالبًا شايف إن الفرصة دي تناسبك.',
+      tone: 'info',
+      variant: 'sheet',
+      title: ended ? 'التقديم عليها خلص' : 'اللينك ده وصلك من حد؟',
+      message: ended ? 'بس في زيها لسه مفتوح.' : 'غالبًا شايف إن الفرصة دي تناسبك.',
       action: ended
         ? {
             label: 'شوف المفتوح',

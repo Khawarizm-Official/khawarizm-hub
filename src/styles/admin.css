@@ -408,17 +408,6 @@ textarea.input {
   border-radius: 10px;
   background: var(--c-blue);
 }
-.toast {
-  max-width: 90vw;
-  padding: 12px 24px;
-  background: var(--ink);
-  color: var(--paper);
-  border-radius: 12px;
-  font: 600 15px/24px var(--font-ui);
-}
-.toast--bad {
-  background: #c92a2a;
-}
 .demo-flag {
   position: fixed;
   inset-inline-start: 16px;
@@ -1129,49 +1118,167 @@ fieldset.field > legend,
   z-index: 70;
 }
 
-/* confirm dialog */
-.dialog {
+/* confirm dialog: centred card on desktop, bottom sheet on phones */
+.dialog,
+.dialog.sketch {
   position: fixed;
   inset: 0;
   margin: auto;
   width: min(440px, calc(100% - 32px));
   height: fit-content;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
   z-index: 71;
-  padding: 28px;
+  padding: 30px 28px 26px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   --fill: var(--paper);
-  animation: toast-in 0.2s var(--ease) both;
+  animation: dialog-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.dialog .icon-tile.fill-pink {
+  --fill: var(--c-pink);
+}
+.dialog .icon-tile {
+  width: 64px;
+  height: 64px;
 }
 .dialog__act {
   justify-content: center;
-  margin-top: 10px;
+  width: 100%;
+  margin-top: 14px;
+}
+.dialog__act .btn {
+  flex: 1;
+  min-height: 48px;
+}
+@keyframes dialog-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@media (max-width: 620px) {
+  .dialog,
+  .dialog.sketch {
+    top: auto;
+    width: 100%;
+    margin: 0;
+    padding: 26px 20px calc(22px + env(safe-area-inset-bottom));
+    animation-name: dialog-up;
+  }
+  .dialog.sketch::before {
+    border-width: 2.5px 0 0;
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 -14px 44px rgba(11, 31, 68, 0.28);
+  }
+  .dialog__act {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .dialog__act .btn {
+    flex: none;
+    width: 100%;
+    min-height: 52px;
+  }
+}
+@keyframes dialog-up {
+  from {
+    transform: translateY(100%);
+  }
 }
 
-/* ---- toast ---- */
+/* ---- notifications: bottom corner on desktop, under the status bar on phones ---- */
 .toast-host {
   position: fixed;
   inset-inline: 0;
   bottom: 24px;
   z-index: 80;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
+  padding-inline: 24px;
   pointer-events: none;
 }
 .toast {
-  pointer-events: auto;
-  position: static;
-  display: inline-flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  width: auto;
-  margin: 0;
-  border: 0;
+  gap: 12px;
+  width: 100%;
+  max-width: 400px;
+  padding: 14px 14px 16px;
+  overflow: hidden;
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--white);
+  box-shadow:
+    -4px 4px 0 var(--ink),
+    0 18px 40px rgba(11, 31, 68, 0.2);
+  color: var(--ink);
+  text-align: start;
   cursor: pointer;
-  animation: toast-in 0.25s var(--ease) both;
+  pointer-events: auto;
+  animation: toast-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.toast__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--c-green);
+  color: #15803d;
+}
+.toast--bad .toast__icon {
+  background: var(--c-pink);
+  color: #c92a2a;
+}
+.toast__text {
+  display: grid;
+  font: 500 14px/22px var(--font-ui);
+}
+.toast__text strong {
+  font-weight: 800;
+  font-size: 15px;
+}
+.toast__timer {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 4px;
+  background: #16a34a;
+  transform-origin: right;
+  animation: toast-life var(--life) linear forwards;
+}
+.toast--bad .toast__timer {
+  background: #c92a2a;
+}
+@keyframes toast-life {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 620px) {
+  .toast-host {
+    top: calc(10px + env(safe-area-inset-top));
+    bottom: auto;
+    justify-content: center;
+    padding-inline: 10px;
+  }
+  .toast {
+    animation-name: toast-drop;
+  }
+}
+@keyframes toast-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
 }
 
 /* ---- list rows ---- */
