@@ -2,8 +2,8 @@
    Finds opportunities that MENTION volunteering but are classified under another type,
    so the owner can review them by hand. It never changes anything.
 
-   Usage: npm run report:volunteering            (reads Supabase when configured, else .data/db.json)
-          npm run report:volunteering -- --json   (machine-readable output) */
+   Usage: bun run report:volunteering            (reads Supabase when configured, else .data/db.json)
+          bun run report:volunteering -- --json   (machine-readable output) */
 import { loadDotEnv } from './env';
 
 loadDotEnv();

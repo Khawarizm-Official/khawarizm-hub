@@ -93,9 +93,11 @@ Commands: `bun run dev`, `build`, `typecheck`, `lint`, `format`, `test:api`, `ch
 
 ## Deploy
 
-Vercel detects Next.js automatically (Bun lockfile is committed). Add the env vars above,
-run `supabase/migrations/*.sql`, and deploy. `vercel.json` only keeps the daily
+Bun is the only package manager and runtime (Bun 1.4 or newer; `bun.lock` is committed).
+Add the env vars above, run `supabase/migrations/*.sql`, and deploy. `vercel.json` sets the
+Bun runtime (`bunVersion`, a Vercel beta), the install and build commands and the daily
 `/api/health` cron; redirects, rewrites and security headers live in `next.config.ts`.
+To go back to Node.js functions, remove `bunVersion` from `vercel.json`.
 
 Production: https://khawarizmhub.vercel.app
 

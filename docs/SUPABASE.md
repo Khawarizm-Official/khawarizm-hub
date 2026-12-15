@@ -23,7 +23,7 @@ Schema, RLS and two SQL functions: `supabase/migrations/20261204000000_init.sql`
 
 Security: the browser never talks to Supabase. Only the server uses `SUPABASE_SERVICE_ROLE_KEY` (or a new `sb_secret_...` key). New `sb_secret_...` keys are sent in the `apikey` header only; legacy JWT service-role keys also use `Authorization: Bearer`. RLS is on with no policies and the functions are revoked from `anon`/`authenticated`, so even the public anon key can read nothing.
 Env: `SUPABASE_URL`, plus `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` (the Vercel Marketplace integration sets both). Without them: local `.data/db.json` in dev; ephemeral `/tmp` on Vercel (admin shows a red warning).
-Old Upstash data: `node scripts/migrate-to-supabase.ts` (idempotent; `--dry` first; `--file old-store.json` for a local file).
+Old Upstash data: `bun scripts/migrate-to-supabase.ts` (idempotent; `--dry` first; `--file old-store.json` for a local file).
 Region: pick the Vercel function region closest to the Supabase region (e.g. Supabase eu-central-1 -> add `"regions": ["fra1"]` to `vercel.json`).
 
 ## Cache (`src/server/cache/purge.ts`)

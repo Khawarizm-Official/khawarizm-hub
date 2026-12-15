@@ -58,7 +58,7 @@ fs.mkdirSync(path.join(tmp, '.data'));
 const root = path.join(__dirname, '..');
 const srv = spawn(
   process.execPath,
-  ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+  [path.join(root, 'scripts', 'api-server.ts')],
   {
     cwd: root,
     env: Object.assign(env, {}),
@@ -1533,7 +1533,7 @@ const fakeImageResponse = (
     const disabledBase = 'http://localhost:' + disabledPort;
     const disabledServer = spawn(
       process.execPath,
-      ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+      [path.join(root, 'scripts', 'api-server.ts')],
       {
         cwd: root,
         env: Object.assign({}, env, {
@@ -1576,7 +1576,7 @@ const fakeImageResponse = (
     });
     const missingServer = spawn(
       process.execPath,
-      ['--import', 'tsx', path.join(root, 'scripts', 'api-server.ts')],
+      [path.join(root, 'scripts', 'api-server.ts')],
       {
         cwd: root,
         env: Object.assign({}, env, {

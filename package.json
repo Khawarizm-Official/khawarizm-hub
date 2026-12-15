@@ -4,21 +4,21 @@
   "private": true,
   "description": "Khawarizm Hub — Next.js site + API (Supabase) + /admin",
   "engines": {
-    "node": ">=20"
+    "bun": ">=1.4"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test:api": "tsx scripts/test-api.ts && TEST_BACKEND=mock tsx scripts/test-api.ts",
-    "test:taxonomy": "tsx scripts/test-taxonomy.ts",
-    "report:volunteering": "tsx scripts/report-volunteering.ts",
-    "migrate": "tsx scripts/migrate-to-supabase.ts",
-    "check": "npm run typecheck && npm run lint && npm run test:taxonomy && npm run test:api"
+    "dev": "bun --bun next dev",
+    "build": "bun --bun next build",
+    "start": "bun --bun next start",
+    "typecheck": "bun --bun tsc --noEmit",
+    "lint": "bun --bun eslint .",
+    "format": "bun --bun prettier --write .",
+    "format:check": "bun --bun prettier --check .",
+    "test:api": "bun scripts/test-api.ts && TEST_BACKEND=mock bun scripts/test-api.ts",
+    "test:taxonomy": "bun scripts/test-taxonomy.ts",
+    "report:volunteering": "bun scripts/report-volunteering.ts",
+    "migrate": "bun scripts/migrate-to-supabase.ts",
+    "check": "bun run typecheck && bun run lint && bun run test:taxonomy && bun run test:api"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -37,5 +37,6 @@
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
-  }
+  },
+  "packageManager": "bun@1.4.4"
 }
