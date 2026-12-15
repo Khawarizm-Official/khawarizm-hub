@@ -56,6 +56,6 @@ tools). Map the announcement to the shared fields instead:
 | Official application URL | `applyUrl` |
 
 Never force a volunteering announcement into `job`, `internship`, `workshop` or `course`. To find records that were
-classified before this category existed, run `npm run report:volunteering` (read-only); it reports candidates and
+classified before this category existed, run `bun run report:volunteering` (read-only); it reports candidates and
 changes nothing. Reclassify by hand in /admin only when the source is clearly volunteering.
 

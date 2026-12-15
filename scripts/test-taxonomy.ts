@@ -1,5 +1,5 @@
 /* Fast, dependency-free checks for the opportunity taxonomy and the category/search logic.
-   Run: npm run test:taxonomy   (no server, no database) */
+   Run: bun run test:taxonomy   (no server, no database) */
 import assert from 'node:assert';
 import { opportunityCategoryPaths, opportunityCategoryPath } from '@/shared/config/categories';
 import { buildCategoryMetadata } from '@/features/opportunities/lib/build-category-metadata';
