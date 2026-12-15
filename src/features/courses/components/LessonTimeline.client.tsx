@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { arabicNumber, compactNumber } from '@/shared/lib/format';
-import type { Lesson } from '@/shared/types/domain';
+import { Markdown } from '@/shared/lib/markdown';
+import type { CourseSection, Lesson } from '@/shared/types/domain';
 import { Icon } from '@/shared/ui/Icon';
 import { videoThumbnail } from '../course-model';
 
@@ -12,10 +13,12 @@ const storageKey = (courseId: string) => 'hub.watched.' + courseId;
 export function LessonTimeline({
   courseId,
   lessons,
+  sections = [],
   stats = {},
 }: {
   courseId: string;
   lessons: Lesson[];
+  sections?: CourseSection[];
   stats?: Record<string, { views: number; likes: number | null }>;
 }) {
   const [watched, setWatched] = useState<string[]>([]);
@@ -60,8 +63,18 @@ export function LessonTimeline({
         {lessons.map((lesson, index) => {
           const isDone = watched.includes(lesson.videoId);
           const numbers = stats[lesson.videoId];
+          const section = sections.find((entry) => entry.id === lesson.sectionId);
+          const previous = lessons[index - 1];
+          const startsSection = !!section && (!previous || previous.sectionId !== lesson.sectionId);
           return (
-            <li className="timeline__item" data-done={isDone} key={lesson.videoId}>
+            <Fragment key={lesson.videoId}>
+              {startsSection && section ? (
+                <li className="timeline__section">
+                  <strong>{section.title}</strong>
+                  {section.note ? <span className="muted">{section.note}</span> : null}
+                </li>
+              ) : null}
+            <li className="timeline__item" data-done={isDone}>
               <span className="timeline__node" aria-hidden="true">
                 {isDone ? <Icon name="check" size={20} stroke={3} /> : arabicNumber(index + 1)}
               </span>
@@ -91,6 +104,23 @@ export function LessonTimeline({
                 <div className="lesson__body">
                   <h2 className="t-h4">{lesson.title}</h2>
                   {lesson.note ? <p className="muted">{lesson.note}</p> : null}
+                  {lesson.description ? (
+                    <details className="lesson__more">
+                      <summary>اقرأ الشرح</summary>
+                      <Markdown text={lesson.description} />
+                    </details>
+                  ) : null}
+                  {lesson.resources && lesson.resources.length ? (
+                    <ul className="lesson__files">
+                      {lesson.resources.map((file) => (
+                        <li key={file.url}>
+                          <a href={file.url} target="_blank" rel="noopener noreferrer">
+                            <span className="chip">{file.kind}</span> {file.title} ↗
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {numbers ? (
                     <p className="lesson__stats">
                       <span>
@@ -125,6 +155,7 @@ export function LessonTimeline({
                 </div>
               </article>
             </li>
+            </Fragment>
           );
         })}
       </ol>

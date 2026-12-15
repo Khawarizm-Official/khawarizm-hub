@@ -32,7 +32,10 @@ export async function CourseTimelinePage({ params }: { params: Promise<{ id: str
           ) : null}
         </div>
       </header>
-      <LessonTimeline courseId={course.id} lessons={course.lessons || []} stats={stats} />
+      <LessonTimeline courseId={course.id} lessons={course.lessons || []}
+        sections={course.sections || []}
+        stats={stats}
+      />
     </main>
   );
 }

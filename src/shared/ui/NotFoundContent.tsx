@@ -12,10 +12,10 @@ export function NotFoundContent() {
         <p className="hand-note" style={{ display: 'inline-block' }}>
           ضعنا هنا؟ ↙
         </p>
-        <div>
-          <span className="big-404 mark mark--draw" style={{ background: 'none' }}>
-            ٤٠٤
-          </span>
+        <div className="lost-digits" role="img" aria-label="٤٠٤">
+          <span aria-hidden="true">٤</span>
+          <span aria-hidden="true">٠</span>
+          <span aria-hidden="true">٤</span>
         </div>
         <h1 className="t-h3" style={{ margin: '26px 0 10px' }}>
           الصفحة دي مش موجودة

@@ -6,7 +6,12 @@ export function SuggestionSentPage() {
   return (
     <main id="main">
       <section className="container narrow" style={{ paddingBlock: '56px 90px' }}>
-        <div className="card sketch fill-green center" style={{ padding: 50 }}>
+        <div className="card sketch fill-green center sent-card" style={{ padding: 50 }}>
+          <div className="confetti" aria-hidden="true">
+            {Array.from({ length: 14 }, (_, index) => (
+              <i key={index} style={cssVars({ '--i': index })} />
+            ))}
+          </div>
           <svg width="110" height="110" viewBox="0 0 110 110" aria-hidden="true">
             <circle
               cx="55"
