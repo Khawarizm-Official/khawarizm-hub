@@ -1,4 +1,5 @@
 export { BadgeShelf } from './BadgeShelf.client';
+export { BadgeUnlock } from './BadgeUnlock.client';
 export { buildBadges } from './badges';
 export { OPEN_FORMS, OPPORTUNITY_FORMS, impactLevel } from './impact-model';
 export {

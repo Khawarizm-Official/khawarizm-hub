@@ -1,0 +1,202 @@
+/* The badge-unlocked moment: a full-screen game curtain. */
+.unlock {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(circle at 50% 32%, #1c3a78 0%, var(--ink) 62%);
+  color: var(--paper);
+  overflow: hidden auto;
+}
+.unlock[open] {
+  animation: fade-in-unlock 0.25s ease both;
+}
+.unlock::backdrop {
+  background: rgba(11, 31, 68, 0.7);
+}
+.unlock__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 20px 24px calc(24px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.unlock__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 260px;
+  height: 250px;
+}
+.unlock__rays {
+  position: absolute;
+  top: calc(50% - 220px);
+  left: calc(50% - 220px);
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(240, 179, 35, 0.32) 0 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(circle, #000 22%, transparent 68%);
+  animation: unlock-spin 18s linear infinite;
+}
+.unlock__medal {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 26px rgba(240, 179, 35, 0.75));
+  animation: unlock-drop 0.8s 0.1s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.unlock__confetti {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.unlock__confetti i {
+  position: absolute;
+  width: 9px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--color);
+  opacity: 0;
+  animation: unlock-burst 1.5s var(--wait) cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+.unlock__confetti i:nth-child(3n) {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.unlock__ribbon {
+  margin: 0;
+  padding: 6px 22px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--gold);
+  box-shadow: -4px 4px 0 #000a;
+  color: var(--ink);
+  font: 800 16px/26px var(--font-ui);
+  animation: unlock-rise 0.4s 0.55s var(--ease) both;
+}
+.unlock__title {
+  margin: 8px 0 0;
+  color: var(--white);
+  font: 800 38px/52px var(--font-display);
+  animation: unlock-rise 0.4s 0.68s var(--ease) both;
+}
+.unlock__praise {
+  margin: 0;
+  color: var(--night-text);
+  font: 400 var(--fs-body)/var(--lh-body) var(--font-body);
+  animation: unlock-rise 0.4s 0.78s var(--ease) both;
+}
+.unlock__score {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font: 700 var(--fs-small)/var(--lh-small) var(--font-ui);
+  animation: unlock-rise 0.4s 0.88s var(--ease) both;
+}
+.unlock__pips {
+  display: flex;
+  gap: 6px;
+}
+.unlock__pips i {
+  width: 26px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--night-line);
+}
+.unlock__pips i[data-on='true'] {
+  background: var(--gold);
+}
+.unlock__pips i[data-new='true'] {
+  animation: unlock-pip 0.9s 1.1s ease 3;
+}
+.unlock__next {
+  margin: 0;
+  color: var(--night-text);
+  font: 400 var(--fs-label)/var(--lh-label) var(--font-body);
+  animation: unlock-rise 0.4s 0.94s var(--ease) both;
+}
+.unlock__next b {
+  color: var(--gold-soft);
+}
+.unlock__actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 16px;
+  animation: unlock-rise 0.4s 1s var(--ease) both;
+}
+.unlock__actions .btn {
+  color: var(--ink);
+}
+.unlock :focus-visible {
+  outline-color: var(--gold-soft);
+}
+.unlock__link {
+  padding: 8px;
+  color: var(--paper);
+  font: 600 var(--fs-small)/var(--lh-small) var(--font-ui);
+}
+
+@keyframes fade-in-unlock {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes unlock-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes unlock-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-90px) scale(0.2) rotate(-40deg);
+  }
+}
+@keyframes unlock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes unlock-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 46px)) rotate(var(--turn));
+  }
+}
+@keyframes unlock-pip {
+  50% {
+    transform: scale(1.5);
+  }
+}
+@media (max-height: 700px) {
+  .unlock__stage {
+    height: 190px;
+  }
+  .unlock__medal svg {
+    width: 136px;
+    height: 136px;
+  }
+  .unlock__title {
+    font-size: 30px;
+    line-height: 42px;
+  }
+}

@@ -26,7 +26,7 @@ export function Shelf({
   const level = impactLevel(opens);
 
   return (
-    <div className="shelf card sketch">
+    <div className="shelf card sketch" id="badges">
       <div className="shelf__head">
         <h2 className="t-h4">
           بادجاتك <span className="mark">في خوارزم</span>
