@@ -8,13 +8,14 @@ import {
   messageOf,
   readJsonBody,
 } from '@/server/api/http';
-import { ToolError, audit, authenticate } from '@/server/ai';
+import { audit, authenticate } from '@/server/ai';
 import type { AiToken } from '@/server/ai';
 import { env } from '@/server/config/env';
 import * as content from '@/server/content/content-service';
 import { db } from '@/server/db';
 import { originOf } from '@/server/oauth';
 import type { ToolContext } from './collection-tools';
+import { failure, fromError, success } from './envelope';
 import { executeTool } from './execute';
 import {
   JSON_RPC_INTERNAL_ERROR,
@@ -35,15 +36,20 @@ import { buildTools } from './tools-from-schema';
 /* MCP server (Streamable HTTP, stateless, JSON responses) at POST /api/mcp.
    Auth: "Authorization: Bearer hubmcp_..." (a token made in /admin -> AI). */
 
-const SERVER_INFO = { name: 'khawarizm-hub', title: 'Khawarizm Hub', version: '1.0.0' };
+const SERVER_INFO = { name: 'khawarizm-hub', title: 'Khawarizm Hub', version: '2.0.0' };
 const MCP_RATE_WINDOW_SECONDS = 60;
 const AUDIT_DETAIL_MAX = 200;
 /** Failed logins per IP per minute before the endpoint answers 429 (successful calls are not counted). */
 const MCP_AUTH_FAILURES_PER_MINUTE = 20;
 const CORS_MAX_AGE_SECONDS = '600';
 
-const textResult = (id: RpcMessage['id'], text: string, isError: boolean) =>
-  rpcOk(id, { content: [{ type: 'text', text }], isError });
+/** Every tool result is the same envelope: { success, data, error, message } (see envelope.ts). */
+const envelopeResult = (id: RpcMessage['id'], envelope: ReturnType<typeof success>) =>
+  rpcOk(id, {
+    content: [{ type: 'text', text: JSON.stringify(envelope, null, 1) }],
+    structuredContent: envelope,
+    isError: !envelope.success,
+  });
 
 async function callTool(token: AiToken, message: RpcMessage) {
   const params = asRecord(message.params);
@@ -54,7 +60,10 @@ async function callTool(token: AiToken, message: RpcMessage) {
   const who = { token: token.name, tokenId: token.id, tool: name };
   if (!buildTools(token.permissions).some((tool) => tool.name === name)) {
     await audit({ ...who, status: 'denied', detail: 'tool not available for this token' });
-    return textResult(message.id, 'Tool not available for this token: ' + name, true);
+    return envelopeResult(
+      message.id,
+      failure('tool_not_available', 'Tool not available for this token: ' + name),
+    );
   }
   try {
     const result = await executeTool(token, name, asRecord(params.arguments), ctx);
@@ -69,24 +78,18 @@ async function callTool(token: AiToken, message: RpcMessage) {
         detail,
       });
     }
-    return textResult(message.id, JSON.stringify(result, null, 1), false);
+    return envelopeResult(message.id, success(result));
   } catch (error) {
-    const isToolError = error instanceof ToolError;
-    const isReportable =
-      error instanceof ApiError && (error.status === 422 || error.status === 404);
-    if (!isToolError && !isReportable) throw error;
-    const text =
-      error instanceof ApiError && error.status === 422
-        ? 'Validation failed: ' + JSON.stringify(error.fields || {})
-        : error.message;
+    const envelope = fromError(error);
+    if (!envelope) throw error;
     await audit({
       ...who,
       collection: ctx.collection,
       id: ctx.id,
-      status: isToolError && error.denied ? 'denied' : 'error',
-      detail: text.slice(0, AUDIT_DETAIL_MAX),
+      status: envelope.error?.code === 'forbidden' ? 'denied' : 'error',
+      detail: envelope.message.slice(0, AUDIT_DETAIL_MAX),
     });
-    return textResult(message.id, text, true);
+    return envelopeResult(message.id, envelope);
   }
 }
 

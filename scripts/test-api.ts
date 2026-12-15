@@ -786,11 +786,12 @@ const fakeImageResponse = (
   const tool = async (tok: string, name: string, args?: Json) => {
     const r = await rpc(tok, 'tools/call', { name, arguments: args || {} });
     const c = r.j.result;
-    return {
-      err: c.isError,
-      text: c.content[0].text,
-      data: c.isError ? null : JSON.parse(c.content[0].text),
-    };
+    if (!c) throw new Error('tool ' + name + ' failed: ' + JSON.stringify(r.j));
+    // Every tool answers { success, data, error, message }; `text` is the human message.
+    const env = JSON.parse(c.content[0].text);
+    assert.equal(env.success, !c.isError, 'envelope.success matches isError');
+    assert.ok('data' in env && 'error' in env && typeof env.message === 'string');
+    return { err: c.isError, text: env.message, data: env.data, env };
   };
   const perms = (o?: Json) => ({
     collections: {
@@ -860,15 +861,23 @@ const fakeImageResponse = (
       .map((t: Json) => t.name)
       .sort();
     assert.deepEqual(names, [
+      'bulk_update_opportunities',
       'create_opportunity',
+      'get_content_history',
+      'get_content_version',
       'get_my_permissions',
       'get_opportunity',
       'get_opportunity_thumbnail',
+      'get_proposal',
       'get_schema',
+      'list_my_proposals',
       'list_opportunities',
       'prepare_opportunity_thumbnail',
+      'preview_content_update',
+      'rollback_content',
       'update_opportunity',
       'upload_opportunity_thumbnail',
+      'validate_content',
     ]);
     const schema = (await tool(draftsTok, 'get_schema')).data;
     const fields = schema.collections.opportunities.fields as Json[];
@@ -1627,6 +1636,171 @@ const fakeImageResponse = (
     const invalid = await call('POST', '/admin/youtube/playlist', { url: 'not a link' });
     assert.equal(invalid.s, 400);
     assert.equal((await call('DELETE', '/admin/courses/' + created.j.id)).s, 200);
+  });
+  await ok('mcp courses: lessons, sections, versions, bulk, history, rollback, approvals', async () => {
+    const col = (o: Json) => ({
+      read: 'all',
+      create: 'deny',
+      update: 'deny',
+      delete: 'deny',
+      publish: 'deny',
+      denyFields: [],
+      ...o,
+    });
+    const LOTS = { limits: { perMinute: 1000, writesPerDay: 1000 } };
+    const permsCourses = (o: Json) => ({ ...perms(), collections: { courses: col(o) } });
+    const writer = (await mk('course-writer', permsCourses({ create: 'allow', update: 'allow' }), LOTS)).token;
+    const publisher = (await mk('course-publisher', permsCourses({ update: 'allow', publish: 'allow' }), LOTS)).token;
+    const gated = (await mk('course-approval', permsCourses({ update: 'approval' }), LOTS)).token;
+    assert.equal((await call('PUT', '/admin/settings', { ai: { enabled: true } })).s, 200);
+    const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', C = 'ccccccccccc';
+    const made = await call('POST', '/admin/courses', {
+      title: 'كورس Go',
+      lessons: [
+        { videoId: A, title: 'الأول', note: 'ن١' },
+        { videoId: B, title: 'الثاني', note: 'ن٢' },
+        { videoId: C, title: 'الثالث', note: 'ن٣' },
+      ],
+    });
+    assert.equal(made.s, 201);
+    const id = made.j.id;
+    assert.equal(made.j.version, 1);
+
+    const names = (await rpc(writer, 'tools/list')).j.result.tools.map((t: Json) => t.name);
+    for (const n of ['update_course_lesson', 'bulk_update_lessons', 'reorder_course_lessons', 'create_course_section', 'sync_youtube_playlist', 'rollback_content', 'bulk_update_courses'])
+      assert.ok(names.includes(n), n);
+    assert.ok(!names.includes('publish_course'), 'publish tool hidden without publish permission');
+    assert.ok((await rpc(publisher, 'tools/list')).j.result.tools.some((t: Json) => t.name === 'publish_course'));
+
+    const list = (await tool(writer, 'list_course_lessons', { courseId: id })).data;
+    assert.equal(list.total, 3);
+    assert.equal(list.version, 1);
+    assert.equal(list.lessons[0].description, '');
+
+    // partial lesson update: only the sent field changes, videoId and others untouched
+    const u = await tool(writer, 'update_course_lesson', {
+      courseId: id, videoId: B, description: '## عنوان\n\n```go\nfmt.Println(1)\n```', expectedVersion: 1,
+    });
+    assert.equal(u.data.status, 'updated');
+    assert.equal(u.data.version, 2);
+    const after = (await tool(writer, 'list_course_lessons', { courseId: id })).data.lessons;
+    assert.deepEqual(after.map((l: Json) => l.videoId), [A, B, C]);
+    assert.equal(after[1].title, 'الثاني');
+    assert.equal(after[1].note, 'ن٢');
+    assert.match(after[1].description, /fmt\.Println/);
+    assert.equal(after[0].description, '');
+
+    // stale version is rejected with a structured error
+    const stale = await tool(writer, 'update_course_lesson', { courseId: id, videoId: A, note: 'x', expectedVersion: 1 });
+    assert.ok(stale.err);
+    assert.equal(stale.env.error.code, 'version_conflict');
+    // dry run saves nothing
+    const dry = await tool(writer, 'update_course_lesson', { courseId: id, videoId: A, note: 'تجربة', dryRun: true });
+    assert.equal(dry.data.status, 'dry_run');
+    assert.equal((await tool(writer, 'get_course_lesson', { courseId: id, videoId: A })).data.lesson.note, 'ن١');
+    // unknown video / validation errors
+    assert.ok((await tool(writer, 'update_course_lesson', { courseId: id, videoId: 'zzzzzzzzzzz', note: 'x' })).err);
+    assert.equal((await tool(writer, 'update_course_lesson', { courseId: id, videoId: A, title: '' })).env.error.code, 'tool_error');
+
+    // sections + bulk with per-item results
+    const sec = (await tool(writer, 'create_course_section', { courseId: id, title: 'الأساسيات' })).data;
+    const sid = sec.section.id;
+    assert.ok((await tool(writer, 'update_course_lesson', { courseId: id, videoId: A, sectionId: 'nope' })).err);
+    const bulk = (await tool(writer, 'bulk_update_lessons', {
+      courseId: id,
+      updates: [
+        { videoId: A, sectionId: sid, note: 'جديد ١' },
+        { videoId: 'zzzzzzzzzzz', note: 'x' },
+        { videoId: C, sectionId: sid },
+      ],
+    })).data;
+    assert.equal(bulk.applied, 2);
+    assert.equal(bulk.failed, 1);
+    assert.deepEqual(bulk.results.map((r: Json) => r.ok), [true, false, true]);
+    const atomic = (await tool(writer, 'bulk_update_lessons', {
+      courseId: id, atomic: true,
+      updates: [{ videoId: B, note: 'لن يحدث' }, { videoId: 'zzzzzzzzzzz', note: 'x' }],
+    })).data;
+    assert.equal(atomic.status, 'nothing_applied');
+    assert.equal((await tool(writer, 'get_course_lesson', { courseId: id, videoId: B })).data.lesson.note, 'ن٢');
+    assert.equal((await tool(writer, 'list_course_sections', { courseId: id })).data.sections[0].lessonCount, 2);
+
+    // reorder keeps every lesson and its data
+    await tool(writer, 'reorder_course_lessons', { courseId: id, videoIds: [C, A] });
+    const order = (await tool(writer, 'list_course_lessons', { courseId: id, brief: true })).data.lessons;
+    assert.deepEqual(order.map((l: Json) => l.videoId), [C, A, B]);
+    assert.equal(order[2].hasDescription, true);
+
+    // a whole-list update that omits description/section must not wipe them
+    await tool(writer, 'update_course', { id, lessons: [{ videoId: B, title: 'الثاني (معدل)' }, { videoId: C, title: 'الثالث' }] });
+    const kept = (await tool(writer, 'get_course_lesson', { courseId: id, videoId: B })).data.lesson;
+    assert.equal(kept.title, 'الثاني (معدل)');
+    assert.match(kept.description, /fmt\.Println/);
+    // the admin editor sends complete objects back: extras survive
+    const admin = await call('GET', '/admin/courses');
+    const row = admin.j.find((c: Json) => c.id === id);
+    assert.equal((await call('PUT', '/admin/courses/' + id, { title: 'كورس Go', lessons: row.lessons })).s, 200);
+    assert.match((await tool(writer, 'get_course_lesson', { courseId: id, videoId: B })).data.lesson.description, /fmt/);
+
+    // deleting a section unassigns its lessons, keeps them
+    const del = (await tool(writer, 'delete_course_section', { courseId: id, sectionId: sid })).data;
+    assert.equal(del.lessonsUnassigned, 1);
+    assert.equal((await tool(writer, 'list_course_lessons', { courseId: id })).data.total, 2);
+
+    // history + rollback
+    const hist = (await tool(writer, 'get_content_history', { collection: 'courses', id })).data;
+    assert.ok(hist.versions.length >= 4);
+    assert.equal(hist.versions[0].version, hist.currentVersion);
+    const v1 = (await tool(writer, 'get_content_version', { collection: 'courses', id, version: 1 })).data;
+    assert.equal(v1.item.lessons.length, 3);
+    const rb = (await tool(writer, 'rollback_content', { collection: 'courses', id, version: 1 })).data;
+    assert.equal(rb.status, 'rolled_back');
+    const back = (await tool(writer, 'list_course_lessons', { courseId: id })).data;
+    assert.deepEqual(back.lessons.map((l: Json) => l.videoId), [A, B, C]);
+    assert.equal(back.lessons[1].description, '', 'rollback restores the exact old lesson data');
+    assert.equal(back.lessons[1].title, 'الثاني');
+
+    // validate / preview / generic dry run / bulk on the collection
+    const val = (await tool(writer, 'validate_content', { collection: 'courses', fields: { title: '', level: 'x' } })).data;
+    assert.equal(val.valid, false);
+    assert.ok(val.errors.title && val.errors.level);
+    const pv = (await tool(writer, 'preview_content_update', { collection: 'courses', id, fields: { description: 'وصف' } })).data;
+    assert.deepEqual(pv.changes.map((c: Json) => c.field), ['description']);
+    const bc = (await tool(writer, 'bulk_update_courses', { updates: [{ id, description: 'د' }, { id: 'nope', description: 'x' }] })).data;
+    assert.equal(bc.applied, 1);
+    assert.equal(bc.results[1].ok, false);
+    const upd = await tool(writer, 'update_course', { id, duration: 'شهر' });
+    assert.equal(upd.data.version, upd.data.item.version);
+
+    // publishing has its own permission; unpublish/bulk ids
+    const pub = (await tool(publisher, 'publish_course', { ids: [id, 'nope'] })).data;
+    assert.equal(pub.results[0].status, 'published');
+    assert.equal(pub.results[1].ok, false);
+    assert.equal((await tool(publisher, 'unpublish_course', { id })).data.results[0].status, 'unpublished');
+
+    // approval mode: lesson edit waits; stale approval fails clearly
+    const g1 = (await tool(gated, 'update_course_lesson', { courseId: id, videoId: A, note: 'بعد الموافقة' })).data;
+    assert.equal(g1.status, 'pending_approval');
+    assert.equal((await tool(writer, 'get_course_lesson', { courseId: id, videoId: A })).data.lesson.note, 'ن١');
+    const mine = (await tool(gated, 'list_my_proposals', {})).data;
+    assert.equal(mine.proposals[0].status, 'pending');
+    assert.equal((await tool(gated, 'get_proposal', { id: g1.proposalId })).data.status, 'pending');
+    assert.ok((await tool(writer, 'get_proposal', { id: g1.proposalId })).err, "another token cannot see it");
+    assert.equal((await call('POST', '/admin/ai/proposals/' + g1.proposalId + '/approve')).j.status, 'approved');
+    assert.equal((await tool(writer, 'get_course_lesson', { courseId: id, videoId: A })).data.lesson.note, 'بعد الموافقة');
+    const g2 = (await tool(gated, 'update_course_lesson', { courseId: id, videoId: A, note: 'قديم' })).data;
+    await tool(writer, 'update_course_lesson', { courseId: id, videoId: A, note: 'تغيّر قبل الموافقة' });
+    assert.equal((await call('POST', '/admin/ai/proposals/' + g2.proposalId + '/approve')).j.status, 'failed');
+    assert.equal((await tool(gated, 'get_proposal', { id: g2.proposalId })).data.status, 'failed');
+
+    // YouTube tools: bad input is a structured error (no network needed)
+    const yt = await tool(writer, 'get_youtube_playlist', { url: 'not a link' });
+    assert.ok(yt.err);
+    assert.equal(yt.env.error.code, 'bad_playlist');
+    assert.equal((await call('DELETE', '/admin/courses/' + id)).s, 200);
+    // deleted items keep their history
+    assert.ok((await tool(writer, 'get_content_history', { collection: 'courses', id })).data.versions.some((v: Json) => v.action === 'delete'));
+    assert.equal((await call('PUT', '/admin/settings', { ai: { enabled: false } })).s, 200);
   });
   await ok('health: round-trips the database', async () => {
     const r = await call('GET', '/health');

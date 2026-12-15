@@ -4,6 +4,8 @@ import { collectionNames, collections, taxonomy, type FieldDefinition } from '@/
 import type { CollectionName } from '@/shared/types/domain';
 import { SERVER_INSTRUCTIONS, objectSchema, type McpTool } from './protocol';
 import { canPrepareThumbnail, canUploadThumbnail } from './thumbnail-permissions';
+import { contentToolDefinitions } from './content-tools';
+import { LESSON_PROPERTIES, courseToolDefinitions } from './course-tools';
 
 /* MCP tools are GENERATED from the schema and FILTERED by the token's permissions. */
 
@@ -45,6 +47,11 @@ const FILE_PARAM = {
   },
   required: ['download_url', 'file_id'],
 };
+const VERSION_PROPERTY = {
+  type: 'integer',
+  description: 'Version you read; the write is rejected with version_conflict if the item changed since.',
+};
+const DRY_RUN_PROPERTY = { type: 'boolean', description: 'Validate and preview without saving.' };
 const IMAGE_ASPECT_PROPERTY = { type: 'string', enum: ['16:9', '1:1'] };
 const IMAGE_FIT_PROPERTY = { type: 'string', enum: ['cover', 'contain'] };
 
@@ -88,15 +95,47 @@ function fieldProperty(field: FieldDefinition) {
         items: {
           type: 'object',
           properties: {
-            videoId: { type: 'string', description: '11-character YouTube video id' },
-            title: { type: 'string', maxLength: 200 },
-            note: { type: 'string', maxLength: 500 },
+            videoId: { type: 'string', description: '11-character YouTube video id (the lesson key)' },
+            ...LESSON_PROPERTIES,
           },
           required: ['videoId', 'title'],
           additionalProperties: false,
         },
         description:
-          description + ' Replaces the whole list. Only use real video ids that were given to you.',
+          description +
+          ' Replaces the list, but lessons that already exist are matched by videoId and keep any field you leave out. Prefer update_course_lesson / bulk_update_lessons / reorder_course_lessons for edits. Only use real video ids.',
+      };
+    case 'sections':
+      return {
+        type: 'array',
+        maxItems: field.maxItems || 40,
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            title: { type: 'string', maxLength: 120 },
+            note: { type: 'string', maxLength: 300 },
+          },
+          required: ['id', 'title'],
+          additionalProperties: false,
+        },
+        description: description + ' Prefer the *_course_section tools.',
+      };
+    case 'resources':
+      return {
+        type: 'array',
+        maxItems: field.maxItems || 20,
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', maxLength: 120 },
+            url: { type: 'string' },
+            kind: { type: 'string', enum: ['link', 'pdf', 'zip', 'image', 'file', 'code'] },
+          },
+          required: ['title', 'url'],
+          additionalProperties: false,
+        },
+        description: description + ' Links to hosted files; nothing is uploaded.',
       };
     case 'date':
       return { type: 'string', description: description + ' (YYYY-MM-DD or empty)' };
@@ -173,7 +212,10 @@ function collectionTools(name: CollectionName, permissions: CollectionPermission
     tools.push({
       name: 'create_' + singular,
       description: `Create a ${singular}.${approvalNote(permissions.create)}${publishInfo}`,
-      inputSchema: objectSchema(writableProperties(name, permissions), required),
+      inputSchema: objectSchema(
+        { ...writableProperties(name, permissions), dryRun: DRY_RUN_PROPERTY },
+        required,
+      ),
     });
   }
   if (permissions.update !== 'deny') {
@@ -181,7 +223,12 @@ function collectionTools(name: CollectionName, permissions: CollectionPermission
       name: 'update_' + singular,
       description: `Update fields of a ${singular} (send only what changes).${approvalNote(permissions.update)}${publishInfo}`,
       inputSchema: objectSchema(
-        { id: { type: 'string' }, ...writableProperties(name, permissions) },
+        {
+          id: { type: 'string' },
+          ...writableProperties(name, permissions),
+          expectedVersion: VERSION_PROPERTY,
+          dryRun: DRY_RUN_PROPERTY,
+        },
         ['id'],
       ),
     });
@@ -189,8 +236,11 @@ function collectionTools(name: CollectionName, permissions: CollectionPermission
   if (permissions.delete !== 'deny') {
     tools.push({
       name: 'delete_' + singular,
-      description: `Delete a ${singular} permanently.${approvalNote(permissions.delete)}`,
-      inputSchema: objectSchema({ id: { type: 'string' } }, ['id']),
+      description: `Delete a ${singular}. The last saved version stays in get_content_history.${approvalNote(permissions.delete)}`,
+      inputSchema: objectSchema(
+        { id: { type: 'string' }, expectedVersion: VERSION_PROPERTY, dryRun: DRY_RUN_PROPERTY },
+        ['id'],
+      ),
     });
   }
   return tools;
@@ -230,6 +280,9 @@ function settingsTools(permissions: TokenPermissions): McpTool[] {
 }
 
 const READ_ONLY_TOOLS = new Set([
+  'validate_content',
+  'preview_content_update',
+  'preview_youtube_playlist',
   'get_schema',
   'get_my_permissions',
   'get_settings',
@@ -244,6 +297,7 @@ function withAnnotations(tool: McpTool): McpTool {
     name.startsWith('list_') ||
     name.startsWith('get_') ||
     name === 'preview_youtube';
+  const destructive = name.startsWith('delete_') || name === 'rollback_content';
   const title = name.replace(/_/g, ' ');
   return {
     ...tool,
@@ -251,9 +305,18 @@ function withAnnotations(tool: McpTool): McpTool {
     annotations: {
       title,
       readOnlyHint: readOnly,
-      destructiveHint: readOnly ? false : name.startsWith('delete_'),
-      idempotentHint: readOnly || name.startsWith('update_') || name.startsWith('delete_'),
-      openWorldHint: name === 'preview_youtube' || name === 'upload_opportunity_thumbnail',
+      destructiveHint: readOnly ? false : destructive,
+      idempotentHint:
+        readOnly ||
+        name.startsWith('update_') ||
+        name.startsWith('delete_') ||
+        name.startsWith('publish_') ||
+        name.startsWith('unpublish_') ||
+        name.startsWith('reorder_'),
+      openWorldHint:
+        name === 'preview_youtube' ||
+        name === 'upload_opportunity_thumbnail' ||
+        name.includes('youtube'),
     },
   };
 }
@@ -330,6 +393,15 @@ function buildToolList(permissions: TokenPermissions): McpTool[] {
   for (const name of collectionNames) {
     tools.push(...collectionTools(name, permissions.collections[name]));
   }
+  const courseAccess = permissions.collections.courses;
+  tools.push(
+    ...courseToolDefinitions(
+      courseAccess.read !== 'none',
+      courseAccess.update !== 'deny',
+      approvalNote(courseAccess.update),
+    ),
+    ...contentToolDefinitions(permissions.collections),
+  );
   tools.push(...settingsTools(permissions));
   if (permissions.youtubePreview) {
     tools.push({
@@ -383,6 +455,36 @@ export function describeSchema(permissions: TokenPermissions) {
       deadlineStatuses: taxonomy.deadlineStatuses,
       countries: taxonomy.countries,
       funding: taxonomy.funding,
+    },
+    lessonSchema: {
+      key: 'videoId (11-character YouTube id, never changes)',
+      fields: Object.fromEntries(
+        Object.entries(LESSON_PROPERTIES).map(([key, value]) => [key, value]),
+      ),
+      sections: 'Optional course sections {id, title, note}; lesson.sectionId points at one.',
+    },
+    richText: {
+      lessonDescription: 'Markdown',
+      supported: [
+        'headings (#, ##, ###)',
+        'paragraphs and line breaks',
+        'bullet and numbered lists',
+        'tables (| a | b |)',
+        'links [text](https://...)',
+        'bold, italic, inline code',
+        'blockquotes',
+        'fenced code blocks with a language tag',
+      ],
+      direction: 'Arabic text is right-to-left; code blocks are always left-to-right.',
+      codeHighlighting: 'Code blocks are monospaced and tagged with their language; no token colouring.',
+      mediaAndFiles: 'Add links in resources[] (kind link|pdf|zip|image|file|code). Course and lesson files are not uploaded through MCP.',
+    },
+    approvals: {
+      allow: 'Applied immediately.',
+      approval: 'Saved as a proposal (status pending_approval + proposalId). Track it with list_my_proposals / get_proposal.',
+      deny: 'Rejected with error.code = forbidden.',
+      publishing: 'Publishing follows the separate publish permission. Content updates never publish by themselves.',
+      settingsGroups: 'links, announcement and youtube settings follow get_my_permissions.settings (read, approval or write).',
     },
     rules: SERVER_INSTRUCTIONS,
   };

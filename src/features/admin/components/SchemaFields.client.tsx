@@ -37,7 +37,9 @@ function FieldGrid({
 }
 
 /** All the controls of a schema, ready to sit inside a `<form>` (memoized: typing elsewhere does not redraw them). */
-export const SchemaFields = memo(function SchemaFields(props: SchemaFieldsProps) {
+export const SchemaFields = memo(function SchemaFields(allProps: SchemaFieldsProps) {
+  // Fields managed only through the MCP tools are not drawn (saving the form keeps their value).
+  const props = { ...allProps, fields: allProps.fields.filter((field) => !field.mcpOnly) };
   const { sections, fields } = props;
   if (!sections?.length) return <FieldGrid {...props} />;
   const firstId = sections[0].id;

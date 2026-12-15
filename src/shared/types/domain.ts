@@ -20,6 +20,8 @@ type ItemBase = {
   id: string;
   createdAt?: string;
   updatedAt?: string;
+  /** Counts saves (1 on creation). Items saved before versioning existed read as 1. */
+  version?: number;
 };
 
 export type Opportunity = ItemBase & {
@@ -53,8 +55,26 @@ export type Opportunity = ItemBase & {
   published: boolean;
 };
 
-/** One video of a course timeline. `note` is the short explanation shown under it. */
-export type Lesson = { videoId: string; title: string; note: string };
+/** A link, file or image attached to a course or a lesson (always a URL; nothing is uploaded). */
+export type ResourceKind = 'link' | 'pdf' | 'zip' | 'image' | 'file' | 'code';
+export type Resource = { title: string; url: string; kind: ResourceKind };
+
+/** A group of lessons inside a course (optional: a course may have no sections at all). */
+export type CourseSection = { id: string; title: string; note?: string };
+
+/**
+ * One video of a course timeline. `videoId` is the stable key. `note` is the short line shown
+ * under the video; `description` is the long Markdown explanation; `sectionId` points at one
+ * of the course sections (empty = not in any section).
+ */
+export type Lesson = {
+  videoId: string;
+  title: string;
+  note: string;
+  description?: string;
+  sectionId?: string;
+  resources?: Resource[];
+};
 
 export type Course = ItemBase & {
   title: string;
@@ -70,6 +90,8 @@ export type Course = ItemBase & {
   /** Unset means new playlist videos appear by themselves. */
   autoSync?: 'auto' | 'manual';
   lessons?: Lesson[];
+  sections?: CourseSection[];
+  resources?: Resource[];
   order: number;
   published: boolean;
 };
